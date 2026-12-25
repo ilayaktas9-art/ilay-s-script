@@ -1,0 +1,3122 @@
+-- Vergent Redeemer REVAMPED
+-- The Vergent Coder v1.8 window and header (logo, title, watermark, minimize), copied as-is.
+
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local rgb = Color3.fromRGB
+
+local W, H = 560, 640
+local HEADER_H = 72
+local SETTINGS_SCALE = 0.9
+
+local T = {
+	accent = rgb(136, 116, 184),
+	text = rgb(236, 233, 242),
+	muted = rgb(146, 140, 158),
+	surface = rgb(24, 22, 30),
+	stroke = rgb(6, 6, 8),
+}
+
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, val in pairs(props or {}) do
+		o[k] = val
+	end
+	if parent then
+		o.Parent = parent
+	end
+	return o
+end
+local function corner(o, r)
+	return new("UICorner", { CornerRadius = r == "full" and UDim.new(1, 0) or UDim.new(0, r) }, o)
+end
+local function stroke(o, color, thickness, transparency)
+	return new("UIStroke", {
+		Color = color or T.stroke,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0.85,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, o)
+end
+local function numSeq(points)
+	local keys = {}
+	for i, p in ipairs(points) do
+		keys[i] = NumberSequenceKeypoint.new(p[1], p[2])
+	end
+	return NumberSequence.new(keys)
+end
+local function colSeq(points)
+	local keys = {}
+	for i, p in ipairs(points) do
+		keys[i] = ColorSequenceKeypoint.new(p[1], p[2])
+	end
+	return ColorSequence.new(keys)
+end
+
+-- loads an image from the executor workspace; returns "" (no image) instead of erroring when the
+-- file is missing or the executor has no getcustomasset, so the rest of the UI still builds
+-- the uploaded Roblox images the old Vergent Coder builds used; tried first so the icons show
+-- even when the workspace files are missing
+local ASSET_IDS = {
+	["VergentRedeemer/logo.png"] = "rbxassetid://126669742812836",
+	["VergentRedeemer/home.png"] = "rbxassetid://103463360415218",
+	["VergentRedeemer/settings.png"] = "rbxassetid://92510862998580",
+	["VergentRedeemer/sniper.png"] = "rbxassetid://118756070431273",
+
+}
+local function asset(path)
+	-- your own file in the workspace wins; the uploaded image is the fallback
+	local ok, id = pcall(function()
+		if isfile and not isfile(path) then return "" end
+		return (getcustomasset or getsynasset)(path)
+	end)
+	if ok and type(id) == "string" and id ~= "" then return id end
+	return ASSET_IDS[path] or ""
+end
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MacStyleFloatingApp"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = game.CoreGui
+
+local frame = Instance.new("Frame")
+frame.Name = "MainPanel"
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.fromScale(0.5, 0.5)
+frame.Size = UDim2.fromOffset(math.floor(W * SETTINGS_SCALE), math.floor(H * SETTINGS_SCALE))
+frame.BackgroundTransparency = 1
+frame.BorderSizePixel = 0
+frame.ClipsDescendants = false
+frame.Active = true
+frame.Parent = screenGui
+
+local sFrame = new("Frame", {
+	Name = "VXSettingsUI",
+	Size = UDim2.fromOffset(W, H),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	BackgroundColor3 = rgb(255, 255, 255),
+	BackgroundTransparency = 0.06,
+	BorderSizePixel = 0,
+	ZIndex = 1,
+}, frame)
+corner(sFrame, 14)
+new("UIGradient", {
+	Rotation = -40,
+	Color = colSeq({
+		{ 0, rgb(40, 40, 40) },
+		{ 0.24, rgb(13, 12, 16) },
+		{ 0.76, rgb(13, 12, 16) },
+		{ 1, rgb(38, 38, 38) },
+	}),
+}, sFrame)
+new("UIScale", { Scale = SETTINGS_SCALE }, sFrame)
+
+do
+	local CR = 14
+	local sheenClip = new("Frame", { Name = "VX_SheenClip", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0, ClipsDescendants = true }, sFrame)
+	corner(sheenClip, CR)
+	local vignette = new("Frame", { Name = "VX_Vignette", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.5), BackgroundColor3 = rgb(0, 0, 0), BorderSizePixel = 0, ZIndex = 0 }, sheenClip)
+	corner(vignette, CR)
+	new("UIGradient", { Rotation = 90, Transparency = numSeq({ { 0, 1 }, { 1, 0.82 } }) }, vignette)
+	local edge = new("Frame", {
+		Name = "VX_EdgeLight",
+		Position = UDim2.fromOffset(CR, 0),
+		Size = UDim2.new(1, -CR * 2, 0, 1),
+		BackgroundColor3 = rgb(158, 162, 170),
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+	}, sheenClip)
+	new("UIGradient", { Rotation = 0, Transparency = numSeq({ { 0, 1 }, { 0.5, 0.1 }, { 1, 1 } }) }, edge)
+	local border = new("UIStroke", { Name = "VX_Border", Thickness = 0.6, Transparency = 0.4, Color = rgb(255, 255, 255), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sFrame)
+	-- a black-and-white gradient that turns slowly around the outline
+	local borderGradient = new("UIGradient", { Color = colSeq({ { 0, rgb(255, 255, 255) }, { 0.5, rgb(0, 0, 0) }, { 1, rgb(255, 255, 255) } }) }, border)
+	TweenService:Create(borderGradient, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
+end
+
+local contentArea = new("Frame", {
+	Name = "VX_ContentArea",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	ZIndex = 2,
+}, sFrame)
+
+local header = new("Frame", {
+	Name = "VX_ContentHeader",
+	Size = UDim2.new(1, 0, 0, HEADER_H),
+	BackgroundColor3 = rgb(130, 118, 160),
+	BackgroundTransparency = 0.93,
+	BorderSizePixel = 0,
+	Active = true,
+	ZIndex = 2,
+}, contentArea)
+corner(header, 14)
+new("UIGradient", {
+	Color = colSeq({ { 0, rgb(140, 128, 172) }, { 1, rgb(90, 93, 100) } }),
+	Transparency = numSeq({ { 0, 0 }, { 1, 0.6 } }),
+}, header)
+local headerLine = new("Frame", {
+	Position = UDim2.new(0, 0, 1, -1),
+	Size = UDim2.new(1, 0, 0, 1),
+	BackgroundColor3 = rgb(255, 255, 255),
+	BackgroundTransparency = 0.3,
+	BorderSizePixel = 0,
+	ZIndex = 2,
+}, header)
+new("UIGradient", { Transparency = numSeq({ { 0, 0.9 }, { 0.3, 0.3 }, { 0.7, 0.3 }, { 1, 0.9 } }) }, headerLine)
+
+local imgFrame = new("Frame", {
+	Position = UDim2.new(0, 12, 0.5, -24),
+	Size = UDim2.fromOffset(48, 48),
+	BackgroundColor3 = rgb(13, 13, 15),
+	BackgroundTransparency = 0.1,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	ZIndex = 3,
+}, header)
+corner(imgFrame, 11)
+stroke(imgFrame, T.stroke, 0.5, 0.35)
+local logoImg = new("ImageLabel", {
+	Image = asset("VergentRedeemer/logo.png"),
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(1, 1),
+	ScaleType = Enum.ScaleType.Crop,
+	ZIndex = 4,
+}, imgFrame)
+corner(logoImg, 11)
+
+local headerTitle = new("TextLabel", {
+	Position = UDim2.new(0, 72, 0.5, -15),
+	Size = UDim2.new(1, -120, 0, 30),
+	BackgroundTransparency = 1,
+	RichText = true,
+	Text = '<font color="#FFFFFF">Vergent</font><font color="#FFFFFF"> Coder</font>',
+	Font = Enum.Font.Gotham,
+	TextSize = 23,
+	TextColor3 = T.text,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 3,
+}, header)
+-- "Coder" colored letter by letter like the old Christmas theme's title, in grey to white, with the
+-- shades moving through the letters as a wave (one pass every 2 seconds)
+do
+	local DARK, LIGHT = Color3.fromHex("#808080"), Color3.fromHex("#FFFFFF")
+	local LETTERS = { "C", "o", "d", "e", "r" }
+	task.spawn(function()
+		while headerTitle.Parent do
+			local t = os.clock()
+			local parts = { '<font color="#FFFFFF">Vergent</font> ' }
+			for i, letter in ipairs(LETTERS) do
+				local shade = (math.sin(t * math.pi - i * 0.9) + 1) / 2
+				parts[#parts + 1] = ('<font color="#%s">%s</font>'):format(DARK:Lerp(LIGHT, shade):ToHex(), letter)
+			end
+			headerTitle.Text = table.concat(parts)
+			task.wait()
+		end
+	end)
+end
+
+-- the motion everywhere: eases out smoothly when something arrives, eases in quickly when it leaves,
+-- never overshoots
+local EASE_IN = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local EASE_OUT = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+
+-- fades a whole window, page or popup in or out as one piece (one transparency, one scale, a small
+-- lift). Only for the length of the animation it sits in a CanvasGroup; after, it goes back exactly
+-- where it was, so the rest of the time it's drawn normally and stays sharp. A new animation on the
+-- same thing starts from wherever the last one had got to.
+local fading = {}
+local function fadeGroup(target, from, to, info, done, pad)
+	local PAD = pad or 24
+	local prev = fading[target]
+	if prev then
+		from = { t = prev.group.GroupTransparency, s = prev.scale.Scale, y = prev.group.Position.Y.Offset - prev.base.Y.Offset }
+		prev.restore()
+	end
+	local a = target.AnchorPoint
+	local saved = { parent = target.Parent, position = target.Position, size = target.Size }
+	local base = saved.position + UDim2.fromOffset((2 * a.X - 1) * PAD, (2 * a.Y - 1) * PAD)
+	local group = Instance.new("CanvasGroup")
+	group.Name = "VX_Fade"
+	group.BackgroundTransparency = 1
+	group.BorderSizePixel = 0
+	group.AnchorPoint = a
+	group.ZIndex = target.ZIndex
+	group.LayoutOrder = target.LayoutOrder
+	group.Size = saved.size + UDim2.fromOffset(PAD * 2, PAD * 2)
+	group.Position = base + UDim2.fromOffset(0, from.y or 0)
+	group.GroupTransparency = from.t or 0
+	local scale = Instance.new("UIScale")
+	scale.Scale = from.s or 1
+	scale.Parent = group
+	group.Parent = saved.parent
+	target.Parent = group
+	target.Size = UDim2.new(1, -PAD * 2, 1, -PAD * 2)
+	target.Position = UDim2.new(a.X, (1 - 2 * a.X) * PAD, a.Y, (1 - 2 * a.Y) * PAD)
+	local entry = { group = group, scale = scale, base = base }
+	local finished = false
+	function entry.restore()
+		if finished then return end
+		finished = true
+		fading[target] = nil
+		target.Parent = saved.parent
+		target.Position = saved.position
+		target.Size = saved.size
+		group:Destroy()
+	end
+	fading[target] = entry
+	local move = TweenService:Create(group, info, { GroupTransparency = to.t or 0, Position = base + UDim2.fromOffset(0, to.y or 0) })
+	TweenService:Create(scale, info, { Scale = to.s or 1 }):Play()
+	move.Completed:Once(function()
+		if finished then return end
+		entry.restore()
+		if done then done() end
+	end)
+	move:Play()
+end
+
+-- open / close the window: it fades in while growing a little and settling up into place, and fades
+-- out while sinking a little
+local windowOpen = true
+local function setWindowOpen(open)
+	if open == windowOpen then
+		return
+	end
+	windowOpen = open
+	if open then
+		frame.Visible = true
+		fadeGroup(sFrame, { t = 1, s = 0.96, y = 10 }, { t = 0, s = 1, y = 0 }, EASE_IN)
+	else
+		fadeGroup(sFrame, { t = 0, s = 1, y = 0 }, { t = 1, s = 0.97, y = 8 }, EASE_OUT, function()
+			if not windowOpen then frame.Visible = false end
+		end)
+	end
+end
+
+local minimize = new("TextButton", {
+	Size = UDim2.fromOffset(26, 26),
+	Position = UDim2.new(1, -38, 0.5, -13),
+	BackgroundColor3 = T.surface,
+	BackgroundTransparency = 0.15,
+	AutoButtonColor = false,
+	Text = "\226\128\148",
+	Font = Enum.Font.Gotham,
+	TextSize = 14,
+	TextColor3 = rgb(236, 233, 242),
+	ZIndex = 4,
+}, header)
+corner(minimize, 6)
+minimize.Activated:Connect(function()
+	setWindowOpen(false)
+end)
+
+-- drag the whole panel by the header
+do
+	local dragging, dragStart, startPos, lastInput
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging, dragStart, startPos = true, input.Position, frame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	header.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			lastInput = input
+		end
+	end)
+	UIS.InputChanged:Connect(function(input)
+		if dragging and input == lastInput then
+			local d = input.Position - dragStart
+			frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		end
+	end)
+end
+
+-- the tab strip under the header: one pill per tab, centred. The open tab is lit (a soft white glass
+-- fill that's brighter at the top, a thin edge lit along the top, a white icon and name); the others
+-- stay dim and brighten a little on hover. addTab(name) adds one, selectTab(name) opens it.
+local TABS_H = 46
+-- a tab's size: its height, the left padding, the icon box and icon, the gap before the name, the
+-- right padding, and the name's text size
+local TAB_H, TAB_PAD, TAB_ICON_BOX, TAB_ICON, TAB_GAP, TAB_RIGHT, TAB_TEXT = 36, 10, 20, 14, 8, 14, 13
+local TAB_ICONS = {
+	Home = asset("VergentRedeemer/home.png"),
+	Settings = asset("VergentRedeemer/settings.png"),
+	["OG Sniper"] = asset("VergentRedeemer/ogsniper.png"),
+}
+local TAB_ON, TAB_OFF = rgb(255, 255, 255), rgb(150, 150, 150)
+local tabs, tabCount, activeTab = {}, 0, nil
+local tabStrip = new("Frame", {
+	Name = "Tabs",
+	Position = UDim2.fromOffset(0, HEADER_H + 6),
+	Size = UDim2.new(1, 0, 0, TABS_H),
+	BackgroundTransparency = 1,
+	ZIndex = 2,
+}, contentArea)
+new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, tabStrip)
+
+local instantTweens = false
+local function tabTween(inst, t, props)
+	if instantTweens then
+		for k, v in pairs(props) do inst[k] = v end
+		return
+	end
+	TweenService:Create(inst, TweenInfo.new(t, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), props):Play()
+end
+local function paintTab(tab, on, hover)
+	local t = 0.25
+	tabTween(tab.button, t, { BackgroundTransparency = on and 0.88 or (hover and 0.93 or 0.965) })
+	tabTween(tab.outline, t, { Transparency = on and 0.25 or (hover and 0.75 or 0.88) })
+	tabTween(tab.iconBox, t, { BackgroundTransparency = on and 0.86 or 0.95 })
+	tabTween(tab.icon, t, { ImageColor3 = (on or hover) and TAB_ON or TAB_OFF })
+	tabTween(tab.label, t, { TextColor3 = (on or hover) and TAB_ON or TAB_OFF })
+end
+local function selectTab(name)
+	if not tabs[name] then
+		return
+	end
+	-- (the first page just appears with the window; switching tabs fades the new page in, rising 8px)
+	local switching = activeTab ~= nil and activeTab ~= name
+	activeTab = name
+	for n, tab in pairs(tabs) do
+		paintTab(tab, n == name, false)
+		if tab.page then
+			tab.page.Visible = n == name
+		end
+	end
+	local page = tabs[name].page
+	if switching and page then
+		fadeGroup(page, { t = 1, y = 8 }, { t = 0, y = 0 }, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+	end
+end
+local function addTab(name)
+	tabCount += 1
+	local labelWidth = 40
+	pcall(function()
+		labelWidth = game:GetService("TextService"):GetTextSize(name, TAB_TEXT, Enum.Font.GothamMedium, Vector2.new(400, TAB_H)).X
+	end)
+	local nameX = TAB_PAD + TAB_ICON_BOX + TAB_GAP
+	local button = new("TextButton", {
+		Name = name .. "Tab",
+		LayoutOrder = tabCount,
+		Size = UDim2.fromOffset(nameX + math.ceil(labelWidth) + TAB_RIGHT, TAB_H),
+		BackgroundColor3 = rgb(255, 255, 255),
+		BackgroundTransparency = 0.965,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 3,
+	}, tabStrip)
+	corner(button, 10)
+	-- the glass: brighter at the top, fading toward the bottom
+	new("UIGradient", { Rotation = 90, Transparency = numSeq({ { 0, 0 }, { 1, 0.55 } }) }, button)
+	local outline = new("UIStroke", { Color = rgb(255, 255, 255), Thickness = 0.6, Transparency = 0.88, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, button)
+	-- the edge is lit along the top and dims toward the bottom
+	new("UIGradient", { Rotation = 90, Color = colSeq({ { 0, rgb(255, 255, 255) }, { 1, rgb(80, 80, 80) } }) }, outline)
+	local iconBox = new("Frame", {
+		Position = UDim2.new(0, TAB_PAD, 0.5, -TAB_ICON_BOX / 2),
+		Size = UDim2.fromOffset(TAB_ICON_BOX, TAB_ICON_BOX),
+		BackgroundColor3 = rgb(255, 255, 255),
+		BackgroundTransparency = 0.95,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, button)
+	corner(iconBox, 6)
+	local icon = new("ImageLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(TAB_ICON, TAB_ICON),
+		BackgroundTransparency = 1,
+		Image = TAB_ICONS[name] or "",
+		ImageColor3 = TAB_OFF,
+		ZIndex = 5,
+	}, iconBox)
+	local label = new("TextLabel", {
+		Position = UDim2.fromOffset(nameX, 0),
+		Size = UDim2.new(1, -nameX, 1, 0),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = TAB_TEXT,
+		TextColor3 = TAB_OFF,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = name,
+		ZIndex = 4,
+	}, button)
+	local tab = { button = button, outline = outline, iconBox = iconBox, icon = icon, label = label }
+	tabs[name] = tab
+	button.MouseEnter:Connect(function()
+		if activeTab ~= name then paintTab(tab, false, true) end
+	end)
+	button.MouseLeave:Connect(function()
+		if activeTab ~= name then paintTab(tab, false, false) end
+	end)
+	button.Activated:Connect(function()
+		selectTab(name)
+	end)
+	return tab
+end
+
+addTab("Home")
+addTab("Settings")
+addTab("OG Sniper")
+
+-- ===================================================================== pages
+-- Each tab's page sits under the tab strip and scrolls. Everything is built from the same pieces as
+-- the tabs: glass cards (a soft white fill, brighter at the top, a thin edge lit along the top),
+-- white text, grey section labels.
+local PAGE_TOP = HEADER_H + 6 + TABS_H + 6
+local WHITE, GREY, DIM = rgb(255, 255, 255), rgb(150, 150, 150), rgb(120, 120, 120)
+local SOFT = rgb(205, 205, 205) -- a softer white: switches when on, the sliders' fill and knob
+local pageOrder = setmetatable({}, { __mode = "k" })
+local function place(page, obj)
+	pageOrder[page] = (pageOrder[page] or 0) + 1
+	obj.LayoutOrder = pageOrder[page]
+	obj.Parent = page
+	return obj
+end
+local function makePage(name)
+	local page = new("ScrollingFrame", {
+		Name = name .. "Page",
+		Position = UDim2.fromOffset(14, PAGE_TOP),
+		Size = UDim2.new(1, -28, 1, -(PAGE_TOP + 14)),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = WHITE,
+		ScrollBarImageTransparency = 0.7,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Visible = false,
+		ZIndex = 3,
+	}, contentArea)
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 14) }, page)
+	tabs[name].page = page
+	return page
+end
+-- a glass surface: the fill is brightest at the top, the edge is lit along the top
+local function glass(obj, radius)
+	obj.BackgroundColor3 = WHITE
+	obj.BackgroundTransparency = 0.965
+	obj.BorderSizePixel = 0
+	corner(obj, radius or 12)
+	new("UIGradient", { Rotation = 90, Transparency = numSeq({ { 0, 0 }, { 1, 0.55 } }) }, obj)
+	local edge = new("UIStroke", { Color = WHITE, Thickness = 0.6, Transparency = 0.86, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, obj)
+	new("UIGradient", { Rotation = 90, Color = colSeq({ { 0, WHITE }, { 1, rgb(80, 80, 80) } }) }, edge)
+	return obj, edge
+end
+local function card(page, height)
+	local f = glass(new("Frame", { Size = UDim2.new(1, 0, 0, height), ZIndex = 4 }), 12)
+	return place(page, f)
+end
+local function text(parent, props)
+	props.BackgroundTransparency = 1
+	props.Font = props.Font or Enum.Font.Gotham
+	props.TextSize = props.TextSize or 12
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
+	props.ZIndex = props.ZIndex or 6
+	return new("TextLabel", props, parent)
+end
+local function sectionLabel(page, title)
+	return place(page, text(nil, {
+		Size = UDim2.new(1, 0, 0, 22),
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextColor3 = GREY,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		Text = title,
+		ZIndex = 4,
+	}))
+end
+local function hairline(parent, y)
+	new("Frame", { Position = UDim2.new(0, 12, 0, y), Size = UDim2.new(1, -24, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.92, BorderSizePixel = 0, ZIndex = 5 }, parent)
+end
+-- a small glass button that brightens under the pointer
+local function pill(parent, label, width, position)
+	local b, edge = glass(new("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = position,
+		Size = UDim2.fromOffset(width or 64, 28),
+		AutoButtonColor = false,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextColor3 = WHITE,
+		Text = label,
+		ZIndex = 6,
+	}, parent), 8)
+	b.BackgroundTransparency = 0.93
+	edge.Transparency = 0.8
+	b.MouseEnter:Connect(function()
+		tabTween(b, 0.15, { BackgroundTransparency = 0.88 })
+		tabTween(edge, 0.15, { Transparency = 0.5 })
+	end)
+	b.MouseLeave:Connect(function()
+		tabTween(b, 0.2, { BackgroundTransparency = 0.93 })
+		tabTween(edge, 0.2, { Transparency = 0.8 })
+	end)
+	-- pressed: the glass brightens for a moment, then settles back
+	b.MouseButton1Down:Connect(function()
+		tabTween(b, 0.08, { BackgroundTransparency = 0.8 })
+		tabTween(edge, 0.08, { Transparency = 0.3 })
+	end)
+	b.MouseButton1Up:Connect(function()
+		tabTween(b, 0.3, { BackgroundTransparency = 0.88 })
+		tabTween(edge, 0.3, { Transparency = 0.5 })
+	end)
+	return b
+end
+-- a text box: a dark well with a thin edge that lights while you type in it
+local function input(parent, placeholder, y)
+	local box = new("TextBox", {
+		Position = UDim2.fromOffset(12, y),
+		Size = UDim2.new(1, -24, 0, 34),
+		BackgroundColor3 = rgb(0, 0, 0),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		TextColor3 = WHITE,
+		PlaceholderText = placeholder,
+		PlaceholderColor3 = DIM,
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 6,
+	}, parent)
+	corner(box, 8)
+	local edge = new("UIStroke", { Color = WHITE, Thickness = 0.6, Transparency = 0.88, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, box)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, box)
+	box.Focused:Connect(function() tabTween(edge, 0.15, { Transparency = 0.45 }) end)
+	box.FocusLost:Connect(function() tabTween(edge, 0.15, { Transparency = 0.88 }) end)
+	return box
+end
+-- a status chip like the watermark's: a dot and a word on a dark pill
+local function chip(parent, word, position)
+	local c = new("Frame", {
+		Position = position,
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = rgb(28, 28, 28),
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, parent)
+	corner(c, "full")
+	stroke(c, WHITE, 1, 0.8)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 10) }, c)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, c)
+	local dot = new("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(6, 6), BackgroundColor3 = rgb(146, 146, 146), BorderSizePixel = 0, ZIndex = 7 }, c)
+	corner(dot, "full")
+	text(c, { LayoutOrder = 2, Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = rgb(220, 220, 220), Text = word, ZIndex = 7 })
+	return c
+end
+
+-- the watermark's status chip: setStatus("idle" | "guessing" | "sniping") (set by the watermark below;
+-- also getgenv().VergentStatus for the executor)
+local setStatus
+
+-- ===================================================================== redeemer
+-- The code redeemer: it reads Sammy's announcements, puts the code together and redeems it through
+-- the game's own Codes screen, the way a player does (never by calling the redeem remote: that got
+-- the account banned). Four parts:
+--   1. feed:    Sammy's announcements (the game's notification event, listened to, never sent) and
+--               the game's replies (the labels it shows in its Notification screen)
+--   2. catcher: turns announcements into a code (the words after "code", Sammy's "the code has
+--               numbers" hint, chatter and riddles left out)
+--   3. sender:  opens the Codes screen (hidden), types the code, presses the game's own Submit and
+--               reads the game's answer
+--   4. pacing:  sent the moment it's caught, never the same code twice, the newest code first, and a
+--               growing wait when the game says to slow down
+-- The GUI talks to it through Redeemer.start / stop / clear / test and Redeemer.on(event, fn).
+local Redeemer = {}
+do
+	-- running the script again: the previous copy's redeemer stops (two would both redeem) and its
+	-- window goes
+	local G = (type(getgenv) == "function" and getgenv()) or _G
+	if type(G.VergentRedeemer) == "table" and type(G.VergentRedeemer.shutdown) == "function" then
+		pcall(G.VergentRedeemer.shutdown)
+	end
+	if typeof(G.VergentRedeemerGui) == "Instance" and G.VergentRedeemerGui ~= screenGui then
+		pcall(function() G.VergentRedeemerGui:Destroy() end)
+	end
+	G.VergentRedeemerGui = screenGui
+
+	local Players = game:GetService("Players")
+	local RS = game:GetService("ReplicatedStorage")
+	local HttpService = game:GetService("HttpService")
+	local player = Players.LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+
+	-- ------------------------------------------------------------ settings (saved to a file)
+	local CONFIG_FILE = "VergentRedeemer/settings.json"
+	local config = {
+		autoRedeem = true, -- send the finished code by itself
+		smartSnipe = true, -- when Sammy says the code has numbers, wait for the part with one
+		everyWord = false, -- send the code so far after every new word (partial codes: risky)
+		stopAfterRedeem = true, -- turn the sniper off once a code goes through
+		threshold = 1, -- words to wait for before the code counts as finished
+		autoListen = false, -- a "use code ..." announcement turns the sniper on by itself
+		autoSwitch = false, -- "use code ..." turns the Code Sniper on by itself
+		showcase = true, -- a popup with what you got after a redeem
+		ogPicks = "", -- the OGs the OG Sniper watches, comma-separated ("": all four)
+		listenKey = "F", -- turns the Code Sniper on and off ("NONE": no key)
+		redeemKey = "G", -- redeems the code caught so far ("NONE": no key)
+	}
+	Redeemer.config = config
+	pcall(function()
+		if isfile(CONFIG_FILE) then
+			local saved = HttpService:JSONDecode(readfile(CONFIG_FILE))
+			for key, value in pairs(saved) do
+				if config[key] ~= nil and type(value) == type(config[key]) then config[key] = value end
+			end
+		end
+	end)
+	function Redeemer.save()
+		return pcall(function()
+			if not isfolder("VergentRedeemer") then makefolder("VergentRedeemer") end
+			writefile(CONFIG_FILE, HttpService:JSONEncode(config))
+		end)
+	end
+	function Redeemer.set(key, value)
+		if config[key] ~= nil and type(value) == type(config[key]) then config[key] = value end
+	end
+
+	-- ------------------------------------------------------------ events for the GUI
+	-- "state" (state) · "parts" (code, parts) · "announcement" (entry) · "result" (code, kind, message)
+	local listeners = {}
+	function Redeemer.on(name, fn)
+		listeners[name] = listeners[name] or {}
+		table.insert(listeners[name], fn)
+	end
+	local function emit(name, ...)
+		for _, fn in ipairs(listeners[name] or {}) do
+			task.spawn(pcall, fn, ...)
+		end
+	end
+
+	-- ------------------------------------------------------------ text helpers
+	-- the text as a player reads it: no rich-text tags, single spaces, trimmed
+	local function plain(text)
+		return (tostring(text or ""):gsub("<[^>]->", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+	end
+	-- a code the way the game's box takes it: letters and numbers only, capitals, 50 at most
+	local function asCode(text)
+		return (tostring(text or ""):gsub("[^%w]", ""):upper():sub(1, 50))
+	end
+	Redeemer.asCode = asCode
+
+	-- ------------------------------------------------------------ 1. the feed
+	local alive = true
+	local connections = {}
+	Redeemer.connections = connections -- (the GUI's key listener goes here too, so Unload ends it)
+	local recent = {} -- the latest announcements, newest first (30 kept)
+	Redeemer.recent = recent
+	local lastNotice -- the game's newest reply: { text, at }
+	local catch -- the catcher (below)
+	local autoMode -- Auto listen / Auto switch (below)
+
+	local lastText, lastAt = nil, 0
+	local function announcement(text, isTest)
+		text = plain(text)
+		if text == "" or not alive then return end
+		-- the same message twice in a row within a moment is one message
+		local now = os.clock()
+		if text == lastText and now - lastAt < 0.3 then return end
+		lastText, lastAt = text, now
+		local entry = { text = text, at = now, time = os.date("%H:%M:%S"), test = isTest == true }
+		table.insert(recent, 1, entry)
+		if #recent > 30 then table.remove(recent) end
+		emit("announcement", entry)
+		autoMode(text)
+		catch(text)
+	end
+	local function notice(text)
+		text = plain(text)
+		if text ~= "" then lastNotice = { text = text, at = os.clock() } end
+	end
+
+	-- Sammy's announcements: the game's notification event (only listened to). Messages at the "Top"
+	-- are announcements; the others are the game's own notices. Its name is scrambled, so it's the one
+	-- the game's NotificationController listens to, read from the controller itself (the plainly named
+	-- RE/NotificationService/Notify isn't the one the game uses).
+	do
+		local notify
+		pcall(function()
+			local controllers = RS:FindFirstChild("Controllers")
+			local nc = require(controllers:FindFirstChild("NotificationController", true))
+			for _, v in pairs(getupvalues(nc.Start)) do
+				if typeof(v) == "Instance" and v:IsA("RemoteEvent") then notify = v end
+			end
+		end)
+		if not notify then
+			local net = RS:FindFirstChild("Packages") and RS.Packages:FindFirstChild("Net")
+			notify = net and net:FindFirstChild("RE/NotificationService/Notify")
+		end
+		Redeemer.feedReady = notify ~= nil
+		Redeemer.feedEvent = notify
+		if notify then
+			table.insert(connections, notify.OnClientEvent:Connect(function(text, _, _, position)
+				if type(text) ~= "string" then return end
+				if position == "Top" then announcement(text) else notice(text) end
+			end))
+		end
+	end
+	-- the game's replies: every label it shows in its Notification screen
+	do
+		-- (the game's notifications are clones of its Template, with the same name: only the template's own
+		-- "NOTIFICATION TEMPLATE" text is skipped, by classify finding nothing in it)
+		local function watchLabel(label)
+			if not label:IsA("TextLabel") then return end
+			notice(label.Text)
+			table.insert(connections, label:GetPropertyChangedSignal("Text"):Connect(function() notice(label.Text) end))
+		end
+		local function watch(root)
+			if not root then return end
+			for _, d in ipairs(root:GetDescendants()) do watchLabel(d) end
+			table.insert(connections, root.DescendantAdded:Connect(watchLabel))
+		end
+		watch(playerGui:FindFirstChild("Notification"))
+		table.insert(connections, playerGui.ChildAdded:Connect(function(child)
+			if child.Name == "Notification" then watch(child) end
+		end))
+	end
+
+	-- ------------------------------------------------------------ 3. the sender (the game's Codes screen)
+	local function codesUI()
+		local screen = playerGui:FindFirstChild("Codes")
+		local panel = screen and screen:FindFirstChild("Codes")
+		local row = panel and panel:FindFirstChild("CodeRedeem")
+		local box = row and row:FindFirstChild("TextBox")
+		local header = panel and panel:FindFirstChild("Header")
+		return screen, panel, box, panel and panel:FindFirstChild("Confirm"), header and header:FindFirstChild("Close")
+	end
+	local function hudCodesButton()
+		local left = playerGui:FindFirstChild("LeftCenter")
+		local inner = left and (left:FindFirstChild("LeftCenter") or left)
+		local buttons = inner and inner:FindFirstChild("Buttons")
+		return buttons and buttons:FindFirstChild("Codes")
+	end
+	local flagsModule
+	-- whether this server lets you redeem codes right now
+	local function codesEnabled()
+		if not flagsModule then
+			local ok, flags = pcall(function() return require(RS.Shared.Flags.CodesFlags) end)
+			if not ok then return false, "the game's code settings aren't ready" end
+			flagsModule = flags
+		end
+		local ok, enabled = pcall(function() return flagsModule.Enabled:Get() end)
+		if ok and enabled == false then return false, "the game has codes turned off" end
+		local button = hudCodesButton()
+		if button and not button.Visible then return false, "codes are off in this server" end
+		return true
+	end
+	local function isOpen(screen, panel)
+		local ok, open = pcall(function() return screen.Enabled and panel.Visible end)
+		return ok and open
+	end
+	-- the screen goes invisible while the sender uses it (every visual saved and put back after)
+	local ghost
+	local function hideScreen(screen)
+		if ghost or not screen then return end
+		ghost = {}
+		for _, item in ipairs(screen:GetDescendants()) do
+			local props = {}
+			if item:IsA("GuiObject") then props[#props + 1] = "BackgroundTransparency" end
+			if item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox") then
+				props[#props + 1] = "TextTransparency"
+				props[#props + 1] = "TextStrokeTransparency"
+			end
+			if item:IsA("ImageLabel") or item:IsA("ImageButton") then props[#props + 1] = "ImageTransparency" end
+			if item:IsA("UIStroke") then props[#props + 1] = "Transparency" end
+			for _, p in ipairs(props) do
+				ghost[#ghost + 1] = { item, p, item[p] }
+				item[p] = 1
+			end
+		end
+	end
+	local function showScreen()
+		for _, saved in ipairs(ghost or {}) do
+			pcall(function() saved[1][saved[2]] = saved[3] end)
+		end
+		ghost = nil
+	end
+	-- the Vergent way: the Codes screen is switched on and off by hand, never through the HUD Codes
+	-- button or the game's InterfaceController, so there's no blur and no button sounds
+	local function openCodes(screen, panel)
+		if isOpen(screen, panel) then return true end
+		pcall(function()
+			screen.Enabled = true
+			panel.Visible = true
+		end)
+		return isOpen(screen, panel)
+	end
+	local function closeCodes(screen, panel)
+		pcall(function()
+			panel.Visible = false
+			screen.Enabled = false
+		end)
+	end
+	-- what the game's answer means
+	local function classify(text)
+		local l = text:lower()
+		if l:find("already") then return "already" end
+		if l:find("expired") then return "expired" end
+		if l:find("sold out", 1, true) or l:find("out of stock", 1, true) then return "soldout" end
+		if l:find("invalid") or l:find("not exist") or l:find("doesn't exist", 1, true) or l:find("wrong") then return "invalid" end
+		if l:find("wait") or l:find("too fast") or l:find("slow down") or l:find("cooldown") or l:find("limit") or l:find("try again") then return "slow" end
+		if l:find("redeemed") or l:find("claimed") or l:find("success") or l:find("spawned") then return "redeemed" end
+		return nil
+	end
+	-- one redeem the way the old Vergent Redeemer does it (never the remote): the Codes screen opens the
+	-- way a player opens it, the code is typed into the game's box and Enter is pressed, so the game's
+	-- own submit sends it and shows its own answer (red "Invalid code", green "Code redeemed!").
+	-- Returns kind, message.
+	local nextSubmit = 0 -- the game's own short lock between redeems
+	local function submit(code)
+		local okCodes, why = codesEnabled()
+		if not okCodes then return "failed", why end
+		local screen, panel, box = codesUI()
+		if not box then return "failed", "the game's code box wasn't found" end
+		-- you're typing somewhere else in the game: that's left alone
+		local focused = UIS:GetFocusedTextBox()
+		if focused and focused ~= box then return "failed", "finish typing in the other text box first" end
+		-- (a Codes screen you opened yourself stays open)
+		local wasOpen = isOpen(screen, panel)
+		-- (always hidden: the Codes screen is never seen while the redeemer uses it)
+		hideScreen(screen)
+		local function finish(kind, message)
+			pcall(function() if box:IsFocused() then box:ReleaseFocus(false) end end)
+			if not wasOpen then closeCodes(screen, panel) end
+			task.delay(0.4, showScreen)
+			return kind, message
+		end
+		if not openCodes(screen, panel) then return finish("failed", "the Codes screen didn't open") end
+		-- the game's 0.5s lock between redeems, then its lock while the server answers (up to 3s)
+		local wait = nextSubmit - os.clock()
+		if wait > 0 then task.wait(wait) end
+		local deadline = os.clock() + 3
+		while box.Active == false and os.clock() < deadline do task.wait(0.05) end
+		if box.Active == false then return finish("slow", "the code box is still locked") end
+		-- type it into the game's box, check it's there and still focused, then press Enter
+		local wrote = pcall(function()
+			box:CaptureFocus()
+			box.Text = code
+		end)
+		if not wrote then return finish("failed", "couldn't type into the code box") end
+		local ready, matches, hasFocus = pcall(function() return box.Text == code, box:IsFocused() end)
+		if not ready or not matches or not hasFocus then return finish("failed", "the code box lost focus") end
+		local pressedAt = os.clock()
+		nextSubmit = pressedAt + 0.5
+		if not pcall(function() box:ReleaseFocus(true) end) then return finish("failed", "couldn't press Enter in the code box") end
+		-- the game's answer: its own notification, up to 4s after Enter
+		while os.clock() - pressedAt < 4 do
+			local n = lastNotice
+			if n and n.at >= pressedAt then
+				local kind = classify(n.text)
+				if kind then return finish(kind, n.text) end
+			end
+			task.wait(0.05)
+		end
+		return finish("noreply", "sent, the game didn't answer")
+	end
+
+	-- ------------------------------------------------------------ 4. pacing: one sender, newest first
+	local sent = {} -- codes already sent (never twice)
+	local pending -- the newest code waiting to go
+	local sending = false
+	local backoff = 1
+	local session = 0 -- bumps on start / stop, so a stopped run sends nothing more
+
+	-- what a redeem gave you, for the showcase: the game's next notice after its "Code redeemed!"
+	-- (up to 3s), or nothing
+	local function watchReward(code, reply)
+		task.spawn(function()
+			local since = os.clock()
+			while os.clock() - since < 3 and alive do
+				local n = lastNotice
+				if n and n.at >= since and n.text ~= reply and not n.text:lower():find("redeem") then
+					emit("reward", code, n.text)
+					return
+				end
+				task.wait(0.05)
+			end
+			emit("reward", code, nil)
+		end)
+	end
+
+	local function runSender(mySession)
+		if sending then return end
+		sending = true
+		while pending and session == mySession and alive do
+			local code = pending
+			pending = nil
+			if not sent[code] then
+				-- at once (the game's own 0.5s lock between redeems is the only wait, in submit)
+				sent[code] = true
+				emit("state", "redeeming", code)
+				local kind, message = submit(code)
+				if session ~= mySession then break end
+				emit("result", code, kind, message)
+				if kind == "redeemed" then watchReward(code, message) end
+				if kind == "slow" then
+					-- told to slow down: wait longer, then this code again unless a newer one came in
+					sent[code] = nil
+					task.wait(backoff)
+					backoff = math.min(4, backoff * 2)
+					pending = pending or code
+				elseif kind == "failed" then
+					sent[code] = nil
+				else
+					backoff = 1
+				end
+				if kind == "redeemed" and config.stopAfterRedeem then
+					Redeemer.stop("redeemed " .. code)
+					break
+				end
+				if kind == "redeemed" or kind == "already" or kind == "expired" or kind == "soldout" then
+					-- this code is done; the next one starts from nothing
+					Redeemer.clear()
+				end
+			end
+			if session == mySession then emit("state", Redeemer.state) end
+		end
+		sending = false
+	end
+	local function queue(code)
+		code = asCode(code)
+		if code == "" or sent[code] then return false end
+		pending = code
+		task.spawn(runSender, session)
+		return true
+	end
+	Redeemer.redeem = queue
+
+	-- ------------------------------------------------------------ 2. the catcher
+	local CUE = {
+		use = true, code = true, codes = true, redeem = true, type = true, enter = true, claim = true,
+		the = true, is = true, now = true, here = true, its = true, quick = true, fast = true, go = true,
+	}
+	local parts, hint = {}, nil
+	local lastPartAt = 0
+	Redeemer.state = "idle"
+	local function partsChanged()
+		emit("parts", table.concat(parts), parts)
+	end
+	-- the code is finished: send it (or show it when Auto redeem is off)
+	local function decide()
+		local code = asCode(table.concat(parts))
+		if code == "" then return end
+		local needDigit = config.smartSnipe and hint == "digits"
+		if needDigit and not code:find("%d") then return end
+		if config.everyWord or #parts >= config.threshold then
+			if config.autoRedeem then
+				queue(code)
+			else
+				emit("state", "captured", code)
+			end
+		end
+	end
+	catch = function(text)
+		if Redeemer.state ~= "listening" and Redeemer.state ~= "redeeming" then return end
+		local lower = text:lower()
+		-- Sammy's hint about the code: never part of it
+		if lower:find("number") or lower:find("digit") then
+			hint = (lower:find("no number") or lower:find("without number") or lower:find("no digit")) and "none" or "digits"
+			return
+		end
+		-- what follows the last whole word "code" (use code X, the code is X, code: X), else the whole
+		-- message ("codes" is Sammy talking about codes, not giving one)
+		local body, cut = text, nil
+		local from = 1
+		while true do
+			local _, e = lower:find("%f[%a]code%f[%A]", from)
+			if not e then break end
+			cut, from = e, e + 1
+		end
+		if cut then body = text:sub(cut + 1) end
+		local words = {}
+		for word in body:gmatch("[%w]+") do
+			if not CUE[word:lower()] then words[#words + 1] = word:upper() end
+		end
+		-- more than three words: Sammy talking ("new codes coming soon"), not a code part
+		if #words == 0 or #words > 3 then return end
+		for _, word in ipairs(words) do
+			table.insert(parts, word)
+		end
+		lastPartAt = os.clock()
+		partsChanged()
+		decide()
+	end
+	-- Auto listen / Auto switch: an announcement turns a mode on by itself. "use code ...", "the code
+	-- is ...", "code: ..." is a code (the Code Sniper); a message about a riddle is a riddle (the Riddle
+	-- Solver; a riddle that says "the code is" stays a riddle). The GUI does the switching (the "switch"
+	-- event), so the mode cards always agree, and it happens before the message is caught, so the code
+	-- in the same message counts.
+	local CODE_LEADS = {
+		"%f[%a]use%s+%a*%s*codes?%f[%A]", "%f[%a]redeem%s+%a*%s*codes?%f[%A]", "%f[%a]enter%s+%a*%s*codes?%f[%A]",
+		"%f[%a]type%s+%a*%s*codes?%f[%A]", "%f[%a]claim%s+%a*%s*codes?%f[%A]", "%f[%a]code%s+is%f[%A]",
+		"%f[%a]code%s*:", "%f[%a]new%s+code%f[%A]", "%f[%a]free%s+code%f[%A]",
+	}
+	local function isCodeAnnouncement(lower)
+		for _, pattern in ipairs(CODE_LEADS) do
+			if lower:find(pattern) then return true end
+		end
+		return false
+	end
+	autoMode = function(text)
+		local lower = text:lower()
+		if Redeemer.state == "idle" and isCodeAnnouncement(lower) then
+			if config.autoSwitch then
+				emit("switch", "sniper")
+			elseif config.autoListen then
+				emit("switch", "sniper", "listen")
+			end
+		end
+	end
+
+	-- half-collected parts go stale after 20s of quiet
+	task.spawn(function()
+		while alive do
+			task.wait(1)
+			if #parts > 0 and os.clock() - lastPartAt > 20 and not sending then
+				parts, hint = {}, nil
+				partsChanged()
+			end
+		end
+	end)
+
+	-- ------------------------------------------------------------ controls for the GUI
+	function Redeemer.start()
+		session += 1
+		parts, hint, pending = {}, nil, nil
+		Redeemer.state = "listening"
+		partsChanged()
+		emit("state", "listening")
+	end
+	function Redeemer.stop(reason)
+		session += 1
+		pending = nil
+		Redeemer.state = "idle"
+		emit("state", "idle", reason)
+	end
+	function Redeemer.clear()
+		parts, hint = {}, nil
+		partsChanged()
+	end
+	function Redeemer.code()
+		return asCode(table.concat(parts))
+	end
+	-- a fake announcement, handled exactly like Sammy's (the Test alert)
+	function Redeemer.test(text)
+		announcement(text, true)
+	end
+	function Redeemer.shutdown()
+		alive = false
+		session += 1
+		for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+		showScreen()
+	end
+	-- (for testing: a stand-in for the game's Codes screen, and the game's replies)
+	Redeemer._submit = function(fn) submit = fn end
+	Redeemer._notice = notice
+	Redeemer._emit = emit
+	-- the executor can reach it too: getgenv().VergentRedeemer
+	G.VergentRedeemer = Redeemer
+end
+
+-- ===================================================================== popups
+-- A small window that opens beside the main one, in the main window's look (dark gradient, thin
+-- white edge): a title, a close button, and its rows under them. It springs open, can be dragged by
+-- its title, and closes from × or the button that opened it.
+-- popup(title, height) returns { body = the frame its rows go in, toggle = open / close }.
+local popupScales = {} -- every popup's UIScale, so Settings > GUI size resizes them too
+local function popup(title, height)
+	local POP_W = 300
+	local pop = new("Frame", {
+		Name = "VX_Popup",
+		Size = UDim2.fromOffset(POP_W, height),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.06,
+		BorderSizePixel = 0,
+		Active = true,
+		Visible = false,
+		ZIndex = 70,
+	}, screenGui)
+	corner(pop, 14)
+	new("UIGradient", {
+		Rotation = -40,
+		Color = colSeq({ { 0, rgb(40, 40, 40) }, { 0.24, rgb(13, 12, 16) }, { 0.76, rgb(13, 12, 16) }, { 1, rgb(38, 38, 38) } }),
+	}, pop)
+	new("UIStroke", { Color = WHITE, Thickness = 0.6, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pop)
+	local scale = new("UIScale", { Scale = SETTINGS_SCALE }, pop)
+	table.insert(popupScales, scale)
+	local top = new("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, Active = true, ZIndex = 71 }, pop)
+	text(top, { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -60, 1, 0), Font = Enum.Font.GothamMedium, TextSize = 15, Text = title, ZIndex = 72 })
+	new("Frame", { Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 71 }, top)
+	local close = pill(top, "\195\151", 26, UDim2.new(1, -12, 0.5, -13))
+	close.Size = UDim2.fromOffset(26, 26)
+	close.TextSize = 16
+	close.ZIndex = 73
+	local body = new("Frame", { Position = UDim2.fromOffset(12, 58), Size = UDim2.new(1, -24, 1, -70), BackgroundTransparency = 1, ZIndex = 71 }, pop)
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+
+	-- drag by the title
+	do
+		local dragging, dragStart, startPos
+		top.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging, dragStart, startPos = true, input.Position, pop.Position
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then
+						dragging = false
+					end
+				end)
+			end
+		end)
+		local dragConn = UIS.InputChanged:Connect(function(input)
+			if not pop.Parent then return end
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local d = input.Position - dragStart
+				pop.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+			end
+		end)
+		table.insert(Redeemer.connections, dragConn)
+	end
+
+	-- the first time it opens beside the main window (right side, or left when there's no room)
+	local open, placed = false, false
+	local function setOpen(on)
+		if on == open then
+			return
+		end
+		open = on
+		if on then
+			if not placed then
+				placed = true
+				local origin = screenGui.AbsolutePosition
+				local p, s, view = frame.AbsolutePosition - origin, frame.AbsoluteSize, screenGui.AbsoluteSize
+				local w = POP_W * SETTINGS_SCALE
+				local x = p.X + s.X + 12
+				if x + w > view.X - 8 then
+					x = p.X - 12 - w
+				end
+				x = math.clamp(x, 8, math.max(8, view.X - 8 - w))
+				pop.Position = UDim2.fromOffset(math.floor(x), math.floor(p.Y))
+			end
+			-- (fades in while growing a little and rising 6px into place; fades out while sinking)
+			pop.Visible = true
+			fadeGroup(pop, { t = 1, s = 0.97, y = 6 }, { t = 0, s = 1, y = 0 }, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+		else
+			fadeGroup(pop, { t = 0, s = 1, y = 0 }, { t = 1, s = 0.98, y = 6 }, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), function()
+				if not open then pop.Visible = false end
+			end)
+		end
+	end
+	close.Activated:Connect(function()
+		setOpen(false)
+	end)
+	return { body = body, toggle = function() setOpen(not open) end }
+end
+
+-- a switch row: the name, what it does, and a switch (off: a dark track, grey knob on the left;
+-- on: a white track, dark knob on the right). The whole row flips it.
+local function switchRow(parent, order, title, sub)
+	local row, edge = glass(new("TextButton", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 54), AutoButtonColor = false, Text = "", ZIndex = 72 }, parent), 10)
+	text(row, { Position = UDim2.fromOffset(12, 9), Size = UDim2.new(1, -70, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 13, Text = title, ZIndex = 73 })
+	text(row, { Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -70, 0, 16), TextSize = 11, TextColor3 = GREY, TextTruncate = Enum.TextTruncate.AtEnd, Text = sub, ZIndex = 73 })
+	local track = new("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(38, 22),
+		BackgroundColor3 = rgb(40, 40, 40),
+		BorderSizePixel = 0,
+		ZIndex = 73,
+	}, row)
+	corner(track, "full")
+	stroke(track, WHITE, 0.6, 0.8)
+	local knob = new("Frame", { Position = UDim2.new(0, 3, 0.5, -8), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = GREY, BorderSizePixel = 0, ZIndex = 74 }, track)
+	corner(knob, "full")
+	local on = false
+	row.Activated:Connect(function()
+		on = not on
+		tabTween(track, 0.2, { BackgroundColor3 = on and SOFT or rgb(40, 40, 40) })
+		TweenService:Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+			BackgroundColor3 = on and rgb(17, 17, 19) or GREY,
+		}):Play()
+	end)
+	row.MouseEnter:Connect(function() tabTween(edge, 0.15, { Transparency = 0.6 }) end)
+	row.MouseLeave:Connect(function() tabTween(edge, 0.15, { Transparency = 0.86 }) end)
+	return row
+end
+
+-- ===================================================================== Home
+-- The old Vergent Coder's Home, laid out by what you look at most: the two modes, the parts Sammy
+-- has typed so far, the notifications, the tools, and the local test alert. GUI only for now: the
+-- buttons open their windows and the modes light up, nothing is sent or redeemed.
+do
+	local home = makePage("Home")
+
+	-- the popups the buttons open
+	local autoBuyPop = popup("Auto Buy & Anchor", 58 + 54 * 2 + 8 + 12)
+	switchRow(autoBuyPop.body, 1, "Auto Buy", "Buys brainrots in range on your screen")
+	switchRow(autoBuyPop.body, 2, "Anchor Character", "Freezes your character in place")
+	local notesPop = popup("Notifications", 240)
+	local notesEmpty = text(notesPop.body, { LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 110), TextSize = 12, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Center, Text = "Waiting for messages...", ZIndex = 72 })
+
+	-- the two modes: a glass card each, with a status box, the name and what it's doing. Clicking one
+	-- lights it (and the watermark says SNIPING or GUESSING); clicking it again, or the other, turns
+	-- it off. Only one runs at a time.
+	sectionLabel(home, "Modes")
+	local modes = place(home, new("Frame", { Size = UDim2.new(1, 0, 0, 66), BackgroundTransparency = 1, ZIndex = 4 }))
+	-- (the icon is the old Vergent Coder's Sniper icon, made white: the original is
+	-- purple, which a tint can't turn white)
+	local MODES = {
+		sniper = { title = "Code Sniper", color = rgb(120, 230, 170), status = "sniping", icon = asset("VergentRedeemer/sniper.png") },
+
+	}
+	local ICON_IDLE = rgb(255, 255, 255)
+	local modeCards, activeMode = {}, nil
+	local setMode -- (below the cards)
+	local function paintMode(key)
+		local c, on = modeCards[key], activeMode == key
+		tabTween(c.button, 0.18, { BackgroundTransparency = on and 0.9 or 0.965 })
+		tabTween(c.edge, 0.18, { Transparency = on and 0.35 or 0.86 })
+		tabTween(c.icon, 0.18, { ImageColor3 = on and MODES[key].color or ICON_IDLE })
+		c.sub.Text = on and "Running  \194\183  click to stop" or "Idle  \194\183  click to start"
+		tabTween(c.sub, 0.18, { TextColor3 = on and MODES[key].color or GREY })
+	end
+	local function modeCard(index, key)
+		local b, edge = glass(new("TextButton", {
+			Position = UDim2.new((index - 1) * 0.5, index == 1 and 0 or 4, 0, 0),
+			Size = UDim2.new(0.5, -4, 1, 0),
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 4,
+		}, modes), 12)
+		local box = new("Frame", {
+			Position = UDim2.new(0, 14, 0.5, -16),
+			Size = UDim2.fromOffset(32, 32),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 0.94,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, b)
+		corner(box, 9)
+		stroke(box, WHITE, 0.6, 0.85)
+		local icon = new("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundTransparency = 1,
+			Image = MODES[key].icon,
+			ImageColor3 = ICON_IDLE,
+			ZIndex = 6,
+		}, box)
+		text(b, { Position = UDim2.fromOffset(58, 14), Size = UDim2.new(1, -70, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 14, Text = MODES[key].title })
+		local sub = text(b, { Position = UDim2.fromOffset(58, 34), Size = UDim2.new(1, -70, 0, 16), TextSize = 11, TextColor3 = GREY, Text = "Idle  \194\183  click to start" })
+		modeCards[key] = { button = b, edge = edge, icon = icon, sub = sub }
+		-- the old Vergent Coder's click animation: a soft, tilted light streak sweeps across the card
+		-- from left to right
+		b.ClipsDescendants = true
+		local shine = new("Frame", {
+			Name = "VX_Shine",
+			Size = UDim2.new(0, 42, 2.2, 0),
+			Position = UDim2.new(0, -60, -0.6, 0),
+			Rotation = 16,
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, b)
+		new("UIGradient", { Transparency = numSeq({ { 0, 1 }, { 0.45, 0.62 }, { 0.55, 0.62 }, { 1, 1 } }) }, shine)
+		local sweeping = false
+		local function sweep(speed)
+			if sweeping then
+				return
+			end
+			sweeping = true
+			shine.Position = UDim2.new(0, -60, -0.6, 0)
+			shine.BackgroundTransparency = 0
+			TweenService:Create(shine, TweenInfo.new(speed, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(1, 24, -0.6, 0) }):Play()
+			task.delay(speed + 0.04, function()
+				shine.BackgroundTransparency = 1
+				sweeping = false
+			end)
+		end
+		b.MouseEnter:Connect(function()
+			if activeMode ~= key then
+				tabTween(b, 0.15, { BackgroundTransparency = 0.93 })
+				tabTween(edge, 0.15, { Transparency = 0.6 })
+			end
+		end)
+		b.MouseLeave:Connect(function()
+			if activeMode ~= key then
+				tabTween(b, 0.15, { BackgroundTransparency = 0.965 })
+				tabTween(edge, 0.15, { Transparency = 0.86 })
+			end
+		end)
+		b.Activated:Connect(function()
+			sweep(0.34)
+			setMode(activeMode ~= key and key or nil)
+		end)
+	end
+	-- switching modes: the Code Sniper runs the redeemer (the Riddle Solver is visual for now); the
+	-- card, the watermark and the redeemer always agree
+	setMode = function(mode)
+		activeMode = mode
+		for k in pairs(MODES) do
+			paintMode(k)
+		end
+		if setStatus then
+			setStatus(mode and MODES[mode].status or "idle")
+		end
+		if mode == "sniper" then
+			if Redeemer.state == "idle" then Redeemer.start() end
+		elseif Redeemer.state ~= "idle" then
+			Redeemer.stop()
+		end
+	end
+	modeCard(1, "sniper")
+
+	-- the redeemer stops by itself after a redeem (Stop sniper after redeem): the card follows
+	Redeemer.on("state", function(state)
+		if state == "idle" and activeMode == "sniper" then setMode(nil) end
+	end)
+	-- Auto switch / Auto listen: the redeemer asks for a mode when an announcement calls for one (Auto
+	-- listen only turns the sniper on from nothing, never over the Riddle Solver)
+	Redeemer.on("switch", function(mode, why)
+		if activeMode == mode then return end
+		if why == "listen" and activeMode ~= nil then return end
+		setMode(mode)
+	end)
+	-- the keys (Settings > Keybinds): one turns the Code Sniper on and off, one redeems the code caught
+	-- so far. Not while typing in a box, or while Settings is waiting for a new key.
+	table.insert(Redeemer.connections, UIS.InputBegan:Connect(function(input, typing)
+		if typing or Redeemer.binding or input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		local name = input.KeyCode.Name
+		if name == Redeemer.config.listenKey then
+			setMode(activeMode ~= "sniper" and "sniper" or nil)
+		elseif name == Redeemer.config.redeemKey then
+			local code = Redeemer.code()
+			if code ~= "" then Redeemer.redeem(code) end
+		end
+	end))
+
+	-- the parts Sammy has typed so far: the mode, the parts joined, copy and clear
+	sectionLabel(home, "Captured parts")
+	local parts = card(home, 48)
+	-- the chip says what the redeemer is doing, then shows the game's answer for a moment; its word
+	-- keeps the width of the longest one, so the code beside it never moves
+	local partsChip = chip(parts, "IDLE", UDim2.fromOffset(12, 12))
+	local chipDot, chipWord = partsChip:FindFirstChildWhichIsA("Frame"), partsChip:FindFirstChildWhichIsA("TextLabel")
+	local wordWidth = 62
+	pcall(function() wordWidth = game:GetService("TextService"):GetTextSize("REDEEMING", 10, Enum.Font.GothamBold, Vector2.new(400, 24)).X + 2 end)
+	chipWord.AutomaticSize = Enum.AutomaticSize.None
+	chipWord.Size = UDim2.fromOffset(wordWidth, 24)
+	local codeX = 12 + 31 + wordWidth + 12
+	local codeText = text(parts, { Position = UDim2.fromOffset(codeX, 10), Size = UDim2.new(1, -(codeX + 160), 0, 28), Font = Enum.Font.RobotoMono, TextSize = 14, TextColor3 = DIM, TextTruncate = Enum.TextTruncate.AtEnd, Text = "-" })
+	local copyButton = pill(parts, "Copy", 62, UDim2.new(1, -80, 0, 10))
+	local clearButton = pill(parts, "Clear", 62, UDim2.new(1, -12, 0, 10))
+	local CHIP = {
+		idle = { "IDLE", rgb(146, 146, 146) },
+		listening = { "LISTENING", rgb(120, 230, 170) },
+		redeeming = { "REDEEMING", rgb(255, 196, 92) },
+		captured = { "CAPTURED", WHITE },
+		redeemed = { "REDEEMED", rgb(120, 230, 170) },
+		invalid = { "INVALID", rgb(255, 110, 110) },
+		expired = { "EXPIRED", rgb(255, 110, 110) },
+		already = { "USED", rgb(146, 146, 146) },
+		slow = { "SLOW DOWN", rgb(255, 196, 92) },
+		soldout = { "SOLD OUT", rgb(255, 110, 110) },
+		failed = { "FAILED", rgb(255, 110, 110) },
+		noreply = { "SENT", WHITE },
+	}
+	local resultUntil = 0
+	-- (a new word or code fades in instead of snapping)
+	local function fadeText(label, value)
+		if label.Text == value then return end
+		label.Text = value
+		label.TextTransparency = 0.75
+		tabTween(label, 0.3, { TextTransparency = 0 })
+	end
+	local function paintChip(key)
+		local c = CHIP[key] or CHIP.idle
+		fadeText(chipWord, c[1])
+		tabTween(chipDot, 0.25, { BackgroundColor3 = c[2] })
+	end
+	local function showCode(code)
+		fadeText(codeText, code ~= "" and code or "-")
+		tabTween(codeText, 0.25, { TextColor3 = code ~= "" and WHITE or DIM })
+	end
+	Redeemer.on("state", function(state, code)
+		if state == "captured" and code then showCode(code) end
+		-- (a game answer stays on the chip for a moment before the state takes over again)
+		if os.clock() >= resultUntil then paintChip(state) end
+	end)
+	Redeemer.on("parts", function(code)
+		showCode(code)
+	end)
+	Redeemer.on("result", function(code, kind)
+		resultUntil = os.clock() + 2.5
+		paintChip(kind)
+		showCode(code)
+		task.delay(2.5, function()
+			if os.clock() >= resultUntil then paintChip(Redeemer.state) end
+		end)
+	end)
+	copyButton.Activated:Connect(function()
+		local code = codeText.Text ~= "-" and codeText.Text or ""
+		local clip = setclipboard or toclipboard
+		if code ~= "" and type(clip) == "function" and pcall(clip, code) then
+			copyButton.Text = "Copied"
+			task.delay(1.2, function() copyButton.Text = "Copy" end)
+		end
+	end)
+	clearButton.Activated:Connect(function()
+		Redeemer.clear()
+	end)
+
+	-- the latest messages from the top bar; Open all lists the last few
+	sectionLabel(home, "Notifications")
+	local notes = card(home, 48)
+	local latest = text(notes, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -120, 0, 28), TextSize = 11, TextColor3 = DIM, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Waiting for messages..." })
+	pill(notes, "Open all", 78, UDim2.new(1, -12, 0, 10)).Activated:Connect(notesPop.toggle)
+	local noteRows = {}
+	local function drawNotes()
+		for _, row in ipairs(noteRows) do row:Destroy() end
+		noteRows = {}
+		notesEmpty.Visible = #Redeemer.recent == 0
+		for i = 1, math.min(6, #Redeemer.recent) do
+			local entry = Redeemer.recent[i]
+			noteRows[i] = text(notesPop.body, {
+				LayoutOrder = i,
+				Size = UDim2.new(1, 0, 0, 20),
+				RichText = true,
+				TextSize = 12,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Text = ('<font color="#787878">%s</font>  %s%s'):format(entry.time, (entry.text:gsub("[<>&]", "")), entry.test and '  <font color="#787878">(test)</font>' or ""),
+				ZIndex = 72,
+			})
+		end
+	end
+	Redeemer.on("announcement", function(entry)
+		latest.Text = entry.text
+		latest.TextTransparency = 0.75
+		latest.TextColor3 = WHITE
+		tabTween(latest, 0.3, { TextTransparency = 0 })
+		drawNotes()
+	end)
+
+	-- tools that open their own small window
+	sectionLabel(home, "Tools")
+	local tools = card(home, 58)
+	text(tools, { Position = UDim2.fromOffset(14, 11), Size = UDim2.new(1, -110, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 13, Text = "Auto Buy & Anchor" })
+	text(tools, { Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -110, 0, 16), TextSize = 11, TextColor3 = GREY, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Buys brainrots in range and holds you in place" })
+	pill(tools, "Open", 64, UDim2.new(1, -12, 0.5, -14)).Activated:Connect(autoBuyPop.toggle)
+
+	-- a local test alert: shown on this screen only
+	sectionLabel(home, "Test alert")
+	local alert = card(home, 138)
+	local alertText = input(alert, "Announcement or code text", 12)
+	input(alert, "Show for: username or UserId (blank = you)", 54)
+	text(alert, { Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -110, 0, 26), TextSize = 11, TextColor3 = DIM, Text = "Local only: just you see it." })
+	-- Show: the game's own announcement on this screen only, and the redeemer reads it like one of
+	-- Sammy's (so the Code Sniper can be tested)
+	pill(alert, "Show", 64, UDim2.new(1, -12, 0, 98)).Activated:Connect(function()
+		local message = alertText.Text
+		if not message:find("%S") then return end
+		pcall(function()
+			local nc = require(game:GetService("ReplicatedStorage").Controllers.NotificationController)
+			nc:Notify(message, 5, "Sounds.Sfx.Blop", "Top", 2678001507)
+		end)
+		Redeemer.test(message)
+	end)
+end
+
+-- ===================================================================== Settings
+-- The old Vergent Coder's settings, grouped: each group is one glass card with its settings as rows
+-- split by thin lines. Switches flip (click anywhere on the row), sliders drag, the stepper and the
+-- method picker change, GUI size really resizes the window and Unload closes it; the rest is GUI only
+-- for now.
+do
+	local settings = makePage("Settings")
+
+	-- the old Vergent Coder's category bar: Sniper, Riddler, Performance and Interface across the top,
+	-- equal widths in a dark bar. The open one is lit (a glass fill, an outline, white text); the
+	-- page shows only its groups.
+	local CATEGORIES = { "Sniper", "Performance", "Interface" }
+	local members = {} -- category -> the section labels and cards in it
+	local category = "Sniper"
+	local catBar = place(settings, new("Frame", {
+		Size = UDim2.new(1, 0, 0, 38),
+		BackgroundColor3 = rgb(0, 0, 0),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}))
+	corner(catBar, 11)
+	stroke(catBar, WHITE, 0.6, 0.88)
+	local catButtons = {}
+	-- the lit glass behind the open category: one piece that slides to the one you click
+	local catMarker = new("Frame", {
+		Position = UDim2.new(0, 3, 0, 3),
+		Size = UDim2.new(1 / #CATEGORIES, -6, 1, -6),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.88,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, catBar)
+	corner(catMarker, 10)
+	new("UIGradient", { Rotation = 90, Transparency = numSeq({ { 0, 0 }, { 1, 0.55 } }) }, catMarker)
+	new("UIStroke", { Color = WHITE, Thickness = 0.6, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, catMarker)
+	local function showCategory(name)
+		category = name
+		for i, b in ipairs(catButtons) do
+			local on = CATEGORIES[i] == name
+			tabTween(b.button, 0.25, { BackgroundTransparency = 1, TextColor3 = on and WHITE or GREY })
+			if on then
+				TweenService:Create(catMarker, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.new((i - 1) / #CATEGORIES, 3, 0, 3) }):Play()
+			end
+		end
+		for cat, list in pairs(members) do
+			for _, obj in ipairs(list) do
+				obj.Visible = cat == name
+			end
+		end
+		settings.CanvasPosition = Vector2.zero
+	end
+	for i, name in ipairs(CATEGORIES) do
+		local b = new("TextButton", {
+			Position = UDim2.new((i - 1) / #CATEGORIES, 3, 0, 3),
+			Size = UDim2.new(1 / #CATEGORIES, -6, 1, -6),
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Font = Enum.Font.GothamBold,
+			TextSize = 11,
+			TextColor3 = GREY,
+			Text = name,
+			ZIndex = 5,
+		}, catBar)
+		corner(b, 10)
+		new("UIGradient", { Rotation = 90, Transparency = numSeq({ { 0, 0 }, { 1, 0.55 } }) }, b)
+		catButtons[i] = { button = b }
+		b.MouseEnter:Connect(function()
+			if category ~= name then tabTween(b, 0.15, { BackgroundTransparency = 0.94, TextColor3 = WHITE }) end
+		end)
+		b.MouseLeave:Connect(function()
+			if category ~= name then tabTween(b, 0.15, { BackgroundTransparency = 1, TextColor3 = GREY }) end
+		end)
+		b.Activated:Connect(function()
+			showCategory(name)
+		end)
+	end
+
+	-- a group: a section label, then one glass card whose rows stack inside it; both belong to a
+	-- category of the bar above
+	local function group(title, cat)
+		local label = sectionLabel(settings, title)
+		local g = card(settings, 0)
+		g.AutomaticSize = Enum.AutomaticSize.Y
+		new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, g)
+		members[cat] = members[cat] or {}
+		table.insert(members[cat], label)
+		table.insert(members[cat], g)
+		return { frame = g, count = 0 }
+	end
+	-- a row in a group: a thin line above it (but the first), its name, an optional line under the name,
+	-- and room on the right for its control
+	local function row(grp, title, sub, height)
+		grp.count += 1
+		local h = height or (sub and 54 or 44)
+		local r = new("Frame", { LayoutOrder = grp.count, Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1, ZIndex = 5 }, grp.frame)
+		if grp.count > 1 then
+			new("Frame", { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.93, BorderSizePixel = 0, ZIndex = 5 }, r)
+		end
+		text(r, {
+			Position = UDim2.fromOffset(14, sub and 9 or 0),
+			Size = UDim2.new(1, -180, 0, sub and 18 or h),
+			Font = Enum.Font.GothamMedium,
+			TextSize = 13,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = title,
+		})
+		if sub then
+			text(r, { Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -180, 0, 16), TextSize = 11, TextColor3 = GREY, TextTruncate = Enum.TextTruncate.AtEnd, Text = sub })
+		end
+		return r
+	end
+	local RIGHT = function(width, height) return UDim2.new(1, -14, 0.5, -(height or 28) / 2) end
+
+	-- a switch on a row (the popups' switch); clicking anywhere on the row flips it
+	local function toggle(grp, title, sub, on, onChange)
+		local r = row(grp, title, sub)
+		local track = new("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(38, 22),
+			BackgroundColor3 = on and SOFT or rgb(40, 40, 40),
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}, r)
+		corner(track, "full")
+		stroke(track, WHITE, 0.6, 0.8)
+		local knob = new("Frame", {
+			Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+			Size = UDim2.fromOffset(16, 16),
+			BackgroundColor3 = on and rgb(17, 17, 19) or GREY,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, track)
+		corner(knob, "full")
+		local hit = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 8 }, r)
+		hit.Activated:Connect(function()
+			on = not on
+			tabTween(track, 0.2, { BackgroundColor3 = on and SOFT or rgb(40, 40, 40) })
+			TweenService:Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8),
+				BackgroundColor3 = on and rgb(17, 17, 19) or GREY,
+			}):Play()
+			if onChange then onChange(on) end
+		end)
+	end
+	-- a button on a row
+	local function action(grp, title, sub, label, width)
+		local r = row(grp, title, sub)
+		return pill(r, label, width or 70, RIGHT(width or 70)), r
+	end
+	-- a stepper: − value +, in a dark well
+	local function stepper(grp, title, sub, value, min, max, onChange)
+		local r = row(grp, title, sub)
+		local box = new("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(104, 30),
+			BackgroundColor3 = rgb(0, 0, 0),
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}, r)
+		corner(box, 8)
+		stroke(box, WHITE, 0.6, 0.88)
+		local shown = text(box, { Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamMedium, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, Text = tostring(value), ZIndex = 7 })
+		local function stepButton(label, x, delta)
+			local b = new("TextButton", {
+				Position = UDim2.new(x, x == 0 and 2 or -32, 0, 2),
+				Size = UDim2.fromOffset(30, 26),
+				BackgroundColor3 = WHITE,
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 15,
+				TextColor3 = GREY,
+				Text = label,
+				ZIndex = 8,
+			}, box)
+			corner(b, 6)
+			b.MouseEnter:Connect(function() tabTween(b, 0.12, { BackgroundTransparency = 0.92, TextColor3 = WHITE }) end)
+			b.MouseLeave:Connect(function() tabTween(b, 0.12, { BackgroundTransparency = 1, TextColor3 = GREY }) end)
+			b.Activated:Connect(function()
+				value = math.clamp(value + delta, min, max)
+				shown.Text = tostring(value)
+				if onChange then onChange(value) end
+			end)
+		end
+		stepButton("\226\136\146", 0, -1)
+		stepButton("+", 1, 1)
+	end
+	-- a picker: the options side by side in a dark well; the chosen one sits on a glass marker that
+	-- slides to whichever you click
+	local function picker(grp, title, sub, options, chosen, onChange)
+		local r = row(grp, title, sub)
+		local EACH = 72
+		local box = new("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(EACH * #options + 6, 30),
+			BackgroundColor3 = rgb(0, 0, 0),
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}, r)
+		corner(box, 9)
+		stroke(box, WHITE, 0.6, 0.88)
+		local index = table.find(options, chosen) or 1
+		local marker = glass(new("Frame", { Position = UDim2.fromOffset(3 + (index - 1) * EACH, 3), Size = UDim2.fromOffset(EACH, 24), ZIndex = 7 }, box), 7)
+		marker.BackgroundTransparency = 0.88
+		local labels = {}
+		for i, option in ipairs(options) do
+			local b = new("TextButton", {
+				Position = UDim2.fromOffset(3 + (i - 1) * EACH, 3),
+				Size = UDim2.fromOffset(EACH, 24),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 12,
+				TextColor3 = i == index and WHITE or GREY,
+				Text = option,
+				ZIndex = 8,
+			}, box)
+			labels[i] = b
+			b.Activated:Connect(function()
+				index = i
+				TweenService:Create(marker, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(3 + (i - 1) * EACH, 3) }):Play()
+				for j, other in ipairs(labels) do
+					tabTween(other, 0.18, { TextColor3 = j == i and WHITE or GREY })
+				end
+				if onChange then onChange(option) end
+			end)
+		end
+	end
+	-- a slider: the name and value on top, a thin track with a white fill and knob under them. Drag
+	-- anywhere on the track; onRelease(value) runs when you let go.
+	local function slider(grp, title, min, max, value, suffix, onRelease)
+		grp.count += 1
+		local r = new("Frame", { LayoutOrder = grp.count, Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, ZIndex = 5 }, grp.frame)
+		if grp.count > 1 then
+			new("Frame", { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.93, BorderSizePixel = 0, ZIndex = 5 }, r)
+		end
+		text(r, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -100, 0, 18), Font = Enum.Font.GothamMedium, TextSize = 13, Text = title })
+		local shown = text(r, { Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 18), TextSize = 12, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Right, Text = value .. suffix })
+		local track = new("Frame", { Position = UDim2.fromOffset(14, 42), Size = UDim2.new(1, -28, 0, 4), BackgroundColor3 = WHITE, BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 6 }, r)
+		corner(track, "full")
+		local f0 = (value - min) / (max - min)
+		local fill = new("Frame", { Size = UDim2.new(f0, 0, 1, 0), BackgroundColor3 = SOFT, BorderSizePixel = 0, ZIndex = 7 }, track)
+		corner(fill, "full")
+		local knob = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(f0, 0, 0.5, 0), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = SOFT, BorderSizePixel = 0, ZIndex = 8 }, track)
+		corner(knob, "full")
+		stroke(knob, rgb(0, 0, 0), 1, 0.6)
+		local hit = new("TextButton", { Position = UDim2.fromOffset(6, 30), Size = UDim2.new(1, -12, 0, 28), BackgroundTransparency = 1, Text = "", ZIndex = 9 }, r)
+		local dragging = false
+		local function setFromX(x)
+			local f = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
+			value = math.floor(min + (max - min) * f + 0.5)
+			f = (value - min) / (max - min)
+			fill.Size = UDim2.new(f, 0, 1, 0)
+			knob.Position = UDim2.new(f, 0, 0.5, 0)
+			shown.Text = value .. suffix
+		end
+		hit.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				setFromX(input.Position.X)
+				tabTween(knob, 0.12, { Size = UDim2.fromOffset(18, 18) })
+			end
+		end)
+		table.insert(Redeemer.connections, UIS.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				setFromX(input.Position.X)
+			end
+		end))
+		table.insert(Redeemer.connections, UIS.InputEnded:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+				dragging = false
+				tabTween(knob, 0.12, { Size = UDim2.fromOffset(14, 14) })
+				if onRelease then onRelease(value) end
+			end
+		end))
+	end
+	-- a text box and a button on one row
+	local function inputAction(grp, title, placeholder, label)
+		local r = row(grp, title, nil, 92)
+		local box = input(r, placeholder, 44)
+		box.Size = UDim2.new(1, -112, 0, 34)
+		box.Position = UDim2.fromOffset(14, 44)
+		local button = pill(r, label, 74, UDim2.new(1, -14, 0, 47))
+		-- the name sits above the box
+		for _, c in ipairs(r:GetChildren()) do
+			if c:IsA("TextLabel") and c.Text == title then
+				c.Position = UDim2.fromOffset(14, 12)
+				c.Size = UDim2.new(1, -28, 0, 18)
+			end
+		end
+		return box, button
+	end
+	-- a button's word changes for a moment ("Copied", "Failed"), then goes back
+	local function flash(button, word)
+		local original = button:GetAttribute("label") or button.Text
+		button:SetAttribute("label", original)
+		button.Text = word
+		task.delay(1.2, function() button.Text = original end)
+	end
+
+	-- redeeming: what happens once a code is caught
+	local redeem = group("Redeeming", "Sniper")
+	-- (the redeemer's settings start from its saved values and change it as you click)
+	local cfg = Redeemer.config
+	local function setter(key)
+		return function(value) Redeemer.set(key, value) end
+	end
+	toggle(redeem, "Auto redeem", "Redeems a caught code right away", cfg.autoRedeem, setter("autoRedeem"))
+	toggle(redeem, "Auto switch mode", "Switches between Code Sniper and Riddle Solver by itself", cfg.autoSwitch, setter("autoSwitch"))
+	toggle(redeem, "Auto listen", "Turns the sniper on when Sammy announces a code", cfg.autoListen, setter("autoListen"))
+	toggle(redeem, "Smart snipe", "Waits for the part with a number when the code has one", cfg.smartSnipe, setter("smartSnipe"))
+	toggle(redeem, "Redeem after every word", "Tries the code after each new word (needs Auto redeem)", cfg.everyWord, setter("everyWord"))
+	toggle(redeem, "Stop sniper after redeem", "Turns the sniper off once a code goes through", cfg.stopAfterRedeem, setter("stopAfterRedeem"))
+	toggle(redeem, "Redeem showcase popup", "Shows what you got after a redeem", cfg.showcase, setter("showcase"))
+	stepper(redeem, "Redeem threshold", "Words to wait for before redeeming", cfg.threshold, 1, 10, setter("threshold"))
+
+	-- the keys: click one, then press the new key (Backspace or Escape: no key)
+	local keys = group("Keybinds", "Sniper")
+	local function keybind(title, sub, key)
+		local function label() return cfg[key] == "NONE" and "None" or cfg[key] end
+		local button = action(keys, title, sub, label(), 84)
+		button.Activated:Connect(function()
+			if Redeemer.binding then return end
+			Redeemer.binding = true
+			button.Text = "Press a key"
+			local conn
+			conn = UIS.InputBegan:Connect(function(input)
+				if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+				conn:Disconnect()
+				local name = input.KeyCode.Name
+				if name == "Backspace" or name == "Escape" then name = "NONE" end
+				Redeemer.set(key, name)
+				button.Text = label()
+				-- (after this key press is done, so the key doesn't also do its job)
+				task.defer(function() Redeemer.binding = false end)
+			end)
+		end)
+	end
+	keybind("Listen key", "Turns the Code Sniper on and off", "listenKey")
+	keybind("Redeem key", "Redeems the code caught so far", "redeemKey")
+
+
+	-- the game itself
+	local optimizer = group("Game optimizer", "Performance")
+	toggle(optimizer, "Graphics stripping", "Removes heavy effects for more FPS", false)
+	toggle(optimizer, "Anti flasher", "Stops flashing lights", false)
+	toggle(optimizer, "Dark mode", "Dims the world", false)
+	slider(optimizer, "Dark mode intensity", 0, 100, 50, " %")
+	slider(optimizer, "Field of view", 70, 120, 70, "")
+
+	-- this window
+	local interface = group("Interface", "Interface")
+	slider(interface, "GUI size", 60, 150, 100, " %", function(percent)
+		SETTINGS_SCALE = 0.9 * percent / 100
+		local scale = sFrame:FindFirstChildOfClass("UIScale")
+		if scale then scale.Scale = SETTINGS_SCALE end
+		for _, s in ipairs(popupScales) do s.Scale = SETTINGS_SCALE end
+		frame.Size = UDim2.fromOffset(math.floor(W * SETTINGS_SCALE), math.floor(H * SETTINGS_SCALE))
+	end)
+	-- Save: the redeemer's settings go to VergentRedeemer/settings.json and load on the next run
+	local save = action(interface, "Save settings", "Keeps these settings for next time", "Save")
+	save.Activated:Connect(function()
+		save.Text = Redeemer.save() and "Saved" or "Failed"
+		task.delay(1.2, function() save.Text = "Save" end)
+	end)
+	local unload = action(interface, "Unload", "Closes Vergent Coder", "Unload")
+	unload.Activated:Connect(function()
+		Redeemer.shutdown()
+		screenGui:Destroy()
+	end)
+
+	-- sharing settings
+	local config = group("Config", "Interface")
+	local HttpService = game:GetService("HttpService")
+	local exportButton = action(config, "Export config", "Copies your settings to the clipboard", "Export")
+	exportButton.Activated:Connect(function()
+		local clip = setclipboard or toclipboard
+		local ok = type(clip) == "function" and pcall(clip, "VERGENT-CFG:" .. HttpService:JSONEncode(cfg))
+		flash(exportButton, ok and "Copied" or "Failed")
+	end)
+	local importBox, importButton = inputAction(config, "Import config", "VERGENT-CFG:...", "Import")
+	importButton.Activated:Connect(function()
+		local raw = importBox.Text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("^VERGENT%-CFG:", "")
+		local ok, saved = pcall(function() return HttpService:JSONDecode(raw) end)
+		if not ok or type(saved) ~= "table" then return flash(importButton, "Invalid") end
+		for key, value in pairs(saved) do Redeemer.set(key, value) end
+		importBox.Text = ""
+		-- (the switches show the values they were built with, so Save and run again to see them)
+		flash(importButton, Redeemer.save() and "Saved" or "Done")
+	end)
+
+
+	showCategory("Sniper")
+end
+
+-- ===================================================================== OG Sniper
+-- Watches the game's Live Spawns board for the picked OGs (Strawberry Elephant, Meowl, John Pork,
+-- Skibidi Toilet), the ones already up too. Each spawn is a card: the brainrot in 3D, who claimed
+-- it (their real Roblox username, never the display name), where, and Trade. Auto trade invites a
+-- claimer the moment they claim; Send trades invites everyone on the board (or the ticked cards),
+-- one every 2s. Invites go through the game's own TradeController, never to yourself. Only the
+-- board's own frames are read (no remote hooks: those came with the anti-cheat kicks).
+do
+	local og = makePage("OG Sniper")
+	local GREEN, OG_COLOR, RED = rgb(120, 230, 170), rgb(255, 215, 90), rgb(255, 110, 110)
+	local Players = game:GetService("Players")
+	local RS = game:GetService("ReplicatedStorage")
+	local me = Players.LocalPlayer
+	local OG_ORDER = { "Strawberry Elephant", "Meowl", "John Pork", "Skibidi Toilet" }
+	local SHORT = { ["Strawberry Elephant"] = "Strawberry", ["Skibidi Toilet"] = "Skibidi" }
+	local WANTED = {}
+	do
+		local saved = Redeemer.config.ogPicks or ""
+		for _, n in ipairs(OG_ORDER) do
+			WANTED[n] = saved == "" or saved:find(n, 1, true) ~= nil
+		end
+	end
+	local auto, sendAll = false, true
+	local seen, names, caught = {}, {}, 0
+	local cards = {} -- every card shown: { frame, claim, paint, setStatus, sendInvite }
+	local function track(conn)
+		table.insert(Redeemer.connections, conn)
+		return conn
+	end
+
+	-- ------------------------------------------------------------ the 3D models
+	-- the game's own copy of the brainrot (whole models only), copied, stripped of scripts, sounds
+	-- and effects, and centred at the origin for a ViewportFrame
+	local animalAssets, requested = nil, {}
+	local function findModel(name)
+		local models = RS:FindFirstChild("Models")
+		local animals = models and models:FindFirstChild("Animals")
+		local direct = animals and animals:FindFirstChild(name)
+		if direct and direct:IsA("Model") then
+			local expected = direct:GetAttribute("__AssetDescendantCount")
+			if type(expected) ~= "number" or #direct:GetDescendants() >= expected then return direct end
+		end
+		if not animalAssets then
+			local ok, assets = pcall(function() return require(RS.Controllers.AssetStreamController) end)
+			if not ok or type(assets) ~= "table" then return nil end
+			animalAssets = assets
+		end
+		local ok, model = pcall(animalAssets.getAsset, "m", name)
+		if ok and model and model:IsA("Model") and model.Name == name then return model end
+		if not requested[name] or os.clock() - requested[name] > 3 then
+			requested[name] = os.clock()
+			pcall(animalAssets.requestAssets, "m", { name })
+		end
+		return nil
+	end
+	local function stageModel(source, view)
+		local ok, model = pcall(function()
+			local archivable = source.Archivable
+			source.Archivable = true
+			local copy = source:Clone()
+			source.Archivable = archivable
+			return copy
+		end)
+		if not ok or typeof(model) ~= "Instance" then return nil end
+		local low, high
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BaseScript") or d:IsA("ModuleScript") or d:IsA("Sound") or d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail")
+				or d:IsA("Light") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") or d:IsA("LayerCollector")
+				or d:IsA("ProximityPrompt") or d:IsA("ClickDetector") or d:IsA("Constraint") or d:IsA("Highlight") then
+				pcall(d.Destroy, d)
+			elseif d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CastShadow = true, false, false
+				local n = d.Name:lower()
+				if d.Transparency >= 0.95 or n == "humanoidrootpart" or n:find("hitbox", 1, true) then
+					d.Transparency = 1
+				else
+					local half = d.Size / 2
+					for _, sx in ipairs({ -1, 1 }) do
+						for _, sy in ipairs({ -1, 1 }) do
+							for _, sz in ipairs({ -1, 1 }) do
+								local c = d.CFrame * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz)
+								low = low and low:Min(c) or c
+								high = high and high:Max(c) or c
+							end
+						end
+					end
+				end
+			end
+		end
+		local extent = low and high and (high - low) or nil
+		if not extent or extent.Magnitude <= 0 or extent.Magnitude ~= extent.Magnitude then
+			model:Destroy()
+			return nil
+		end
+		model:PivotTo(model:GetPivot() - (low + high) / 2)
+		model.Parent = view
+		return model, extent
+	end
+
+	-- ------------------------------------------------------------ trade invites
+	-- the game's trade controller, loaded the first time a trade is sent (never at startup)
+	local tradeController
+	local function invite(userId)
+		userId = tonumber(userId)
+		if not userId or userId <= 0 or userId % 1 ~= 0 or userId == me.UserId then return false, "INVALID PLAYER" end
+		if not tradeController then
+			local controllers = RS:FindFirstChild("Controllers")
+			local module = controllers and controllers:FindFirstChild("TradeController")
+			if not module then return false, "TRADE UNAVAILABLE" end
+			local loaded, controller = pcall(require, module)
+			if not loaded or type(controller) ~= "table" or type(controller.SendInvite) ~= "function" then return false, "TRADE UNAVAILABLE" end
+			tradeController = controller
+		end
+		local ok, sent, reason = pcall(tradeController.SendInvite, tradeController, userId, function() end)
+		if not ok then return false, "INVITE FAILED" end
+		if sent then return true, "INVITED" end
+		return false, tostring(type(reason) == "string" and reason or "declined"):upper():sub(1, 22)
+	end
+
+	-- ------------------------------------------------------------ the header card
+	local hero = card(og, 88)
+	text(hero, { Position = UDim2.fromOffset(16, 14), Size = UDim2.new(1, -300, 0, 24), Font = Enum.Font.GothamBold, TextSize = 18, Text = "OG Sniper" })
+	local statusDot = new("Frame", { Position = UDim2.fromOffset(17, 52), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = rgb(146, 146, 146), BorderSizePixel = 0, ZIndex = 6 }, hero)
+	corner(statusDot, "full")
+	local statusText = text(hero, { Position = UDim2.fromOffset(30, 45), Size = UDim2.new(1, -310, 0, 20), TextSize = 11, TextColor3 = GREY, TextTruncate = Enum.TextTruncate.AtEnd, Text = "Waiting for the Liveboard" })
+	local countLabels = {}
+	for i, name in ipairs({ "Live OGs", "Caught", "In server" }) do
+		local tile = new("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12 - (3 - i) * 84, 0.5, 0),
+			Size = UDim2.fromOffset(78, 62),
+			BackgroundColor3 = rgb(0, 0, 0),
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, hero)
+		corner(tile, 10)
+		stroke(tile, WHITE, 0.6, i == 1 and 0.6 or 0.88)
+		countLabels[i] = text(tile, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.GothamBold, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, Text = "0" })
+		text(tile, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 14), Font = Enum.Font.GothamMedium, TextSize = 10, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Center, Text = name })
+	end
+	local function setHeroStatus(word, color)
+		statusText.Text = word
+		tabTween(statusDot, 0.2, { BackgroundColor3 = color or rgb(146, 146, 146) })
+	end
+	local function paintCounts()
+		local live, inServer = 0, 0
+		for _, c in ipairs(cards) do
+			if c.frame.Parent and WANTED[c.claim.title] and c.claim.status ~= "GONE" then
+				live += 1
+				if c.claim.userId and Players:GetPlayerByUserId(c.claim.userId) then inServer += 1 end
+			end
+		end
+		countLabels[1].Text = tostring(live)
+		countLabels[2].Text = tostring(caught)
+		countLabels[3].Text = tostring(inServer)
+	end
+
+	-- ------------------------------------------------------------ the controls
+	-- row 1: Targets (All / Ticked), Auto trade, search
+	local controls = place(og, new("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, ZIndex = 4 }))
+	do
+		local EACH = 78
+		local box = new("Frame", { Size = UDim2.fromOffset(EACH * 2 + 6, 34), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 5 }, controls)
+		corner(box, 10)
+		stroke(box, WHITE, 0.6, 0.88)
+		local marker = glass(new("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(EACH, 28), ZIndex = 6 }, box), 8)
+		marker.BackgroundTransparency = 0.88
+		local labels = {}
+		for i, option in ipairs({ "All", "Ticked" }) do
+			local b = new("TextButton", {
+				Position = UDim2.fromOffset(3 + (i - 1) * EACH, 3),
+				Size = UDim2.fromOffset(EACH, 28),
+				BackgroundTransparency = 1,
+				Font = Enum.Font.GothamMedium,
+				TextSize = 12,
+				TextColor3 = i == 1 and WHITE or GREY,
+				Text = option,
+				ZIndex = 7,
+			}, box)
+			labels[i] = b
+			b.Activated:Connect(function()
+				sendAll = i == 1
+				TweenService:Create(marker, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(3 + (i - 1) * EACH, 3) }):Play()
+				for j, other in ipairs(labels) do
+					tabTween(other, 0.18, { TextColor3 = j == i and WHITE or GREY })
+				end
+			end)
+		end
+	end
+	local autoButton, autoEdge = glass(new("TextButton", {
+		Position = UDim2.fromOffset(170, 0),
+		Size = UDim2.fromOffset(100, 34),
+		AutoButtonColor = false,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 12,
+		TextColor3 = GREY,
+		Text = "Auto trade off",
+		ZIndex = 5,
+	}, controls), 10)
+	autoButton.Activated:Connect(function()
+		auto = not auto
+		autoButton.Text = auto and "Auto trade on" or "Auto trade off"
+		tabTween(autoButton, 0.18, { TextColor3 = auto and GREEN or GREY })
+		tabTween(autoEdge, 0.18, { Color = auto and GREEN or WHITE, Transparency = auto and 0.45 or 0.86 })
+	end)
+	local search = input(controls, "Search brainrot or player", 0)
+	search.Position = UDim2.fromOffset(278, 0)
+	search.Size = UDim2.new(1, -278, 0, 34)
+
+	-- row 2: which OGs to snipe (saved with Save settings); at least one stays picked
+	local picks = place(og, new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, ZIndex = 4 }))
+	local chips = {}
+	local refresh -- (below the cards)
+	local function paintChips()
+		for name, chipButton in pairs(chips) do
+			local on = WANTED[name] == true
+			tabTween(chipButton.button, 0.18, { BackgroundTransparency = on and 0.86 or 0.965, TextColor3 = on and OG_COLOR or GREY })
+			tabTween(chipButton.edge, 0.18, { Color = on and OG_COLOR or WHITE, Transparency = on and 0.5 or 0.86 })
+		end
+	end
+	for i, name in ipairs(OG_ORDER) do
+		local b, edge = glass(new("TextButton", {
+			Position = UDim2.new((i - 1) / 4, i == 1 and 0 or 3, 0, 0),
+			Size = UDim2.new(1 / 4, -3, 1, 0),
+			AutoButtonColor = false,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 12,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = SHORT[name] or name,
+			ZIndex = 5,
+		}, picks), 8)
+		chips[name] = { button = b, edge = edge }
+		b.Activated:Connect(function()
+			local count = 0
+			for _, n in ipairs(OG_ORDER) do if WANTED[n] then count += 1 end end
+			if WANTED[name] and count == 1 then return end
+			WANTED[name] = not WANTED[name]
+			local picked = {}
+			for _, n in ipairs(OG_ORDER) do if WANTED[n] then picked[#picked + 1] = n end end
+			Redeemer.set("ogPicks", table.concat(picked, ","))
+			paintChips()
+			if refresh then refresh() end
+		end)
+	end
+	paintChips()
+
+	-- row 3: Send trades, what it's doing, Clear
+	local sendRow = place(og, new("Frame", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, ZIndex = 4 }))
+	local sendStatus = text(sendRow, { Size = UDim2.new(1, -190, 1, 0), TextSize = 11, TextColor3 = GREY, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
+	local sendButton = pill(sendRow, "Send trades", 104, UDim2.new(1, -72, 0, 0))
+	local clearButton = pill(sendRow, "Clear", 64, UDim2.new(1, 0, 0, 0))
+
+	-- ------------------------------------------------------------ the live spawns
+	sectionLabel(og, "Live spawns")
+	local list = place(og, new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 4 }))
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	local empty = glass(new("Frame", { LayoutOrder = 1e9, Size = UDim2.new(1, 0, 0, 96), ZIndex = 4 }, list), 12)
+	text(empty, { Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 20), Font = Enum.Font.GothamBold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Text = "Waiting for OG spawns" })
+	text(empty, { Position = UDim2.fromOffset(20, 52), Size = UDim2.new(1, -40, 0, 18), TextSize = 11, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Center, Text = "Picked OGs show up here the moment they hit the Live Spawns board" })
+
+	local function matches(claim)
+		local q = search.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+		if q == "" then return true end
+		for _, s in ipairs({ claim.title, claim.username, claim.display }) do
+			if s and tostring(s):lower():find(q, 1, true) then return true end
+		end
+		return false
+	end
+	refresh = function()
+		local any = false
+		for _, c in ipairs(cards) do
+			if c.frame.Parent then
+				c.frame.Visible = WANTED[c.claim.title] == true and matches(c.claim)
+				any = any or c.frame.Visible
+			end
+		end
+		empty.Visible = not any
+		paintCounts()
+	end
+	track(search:GetPropertyChangedSignal("Text"):Connect(refresh))
+
+	local order = 0
+	local function addCard(claim)
+		order -= 1
+		local c, edge = glass(new("Frame", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 100), ZIndex = 4 }, list), 12)
+		c.ClipsDescendants = true
+		-- a gold bar on the left marks it as an OG
+		local bar = new("Frame", { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(0, 2, 1, -36), BackgroundColor3 = OG_COLOR, BorderSizePixel = 0, ZIndex = 6 }, c)
+		corner(bar, 1)
+		-- the brainrot in 3D
+		local view = new("ViewportFrame", {
+			Position = UDim2.fromOffset(12, 12),
+			Size = UDim2.fromOffset(76, 76),
+			BackgroundColor3 = rgb(0, 0, 0),
+			BackgroundTransparency = 0.55,
+			Ambient = rgb(206, 200, 222),
+			LightColor = rgb(255, 255, 255),
+			LightDirection = Vector3.new(-0.35, -1, -0.65),
+			ZIndex = 5,
+		}, c)
+		corner(view, 10)
+		stroke(view, OG_COLOR, 0.6, 0.7)
+		local initials = text(view, { Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold, TextSize = 20, TextColor3 = SOFT, TextXAlignment = Enum.TextXAlignment.Center, Text = (claim.title:gsub("(%a)%a*%s*", "%1")):upper():sub(1, 2) })
+
+		text(c, { Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -230, 0, 20), Font = Enum.Font.GothamBold, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Text = claim.title })
+		local badge = text(c, { Position = UDim2.fromOffset(102, 36), Size = UDim2.fromOffset(28, 16), Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = rgb(17, 17, 19), TextXAlignment = Enum.TextXAlignment.Center, Text = "OG" })
+		badge.BackgroundTransparency = 0
+		badge.BackgroundColor3 = OG_COLOR
+		corner(badge, 5)
+		local status = text(c, { Position = UDim2.fromOffset(136, 36), Size = UDim2.new(1, -270, 0, 16), Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = GREY, TextTruncate = Enum.TextTruncate.AtEnd, Text = claim.status or "" })
+
+		-- the claimer: headshot, @username, and where
+		local ownerRow = new("Frame", { Position = UDim2.fromOffset(102, 61), Size = UDim2.new(1, -330, 0, 24), BackgroundTransparency = 1, ZIndex = 5 }, c)
+		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }, ownerRow)
+		local head = new("ImageLabel", { LayoutOrder = 1, Size = UDim2.fromOffset(22, 22), BackgroundColor3 = rgb(30, 30, 30), Image = "", ZIndex = 6 }, ownerRow)
+		corner(head, "full")
+		local owner = text(ownerRow, { LayoutOrder = 2, Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamMedium, TextSize = 12, TextColor3 = SOFT, Text = "" })
+		local where = new("Frame", { LayoutOrder = 3, Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = GREEN, BackgroundTransparency = 0.84, BorderSizePixel = 0, ZIndex = 6 }, ownerRow)
+		corner(where, "full")
+		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 9) }, where)
+		local whereText = text(where, { Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = GREEN, Text = "", ZIndex = 7 })
+
+		-- top right: the tick that picks it for Send trades (Ticked)
+		local tick = new("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = rgb(40, 40, 40), AutoButtonColor = false, Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = rgb(17, 17, 19), Text = "", ZIndex = 7 }, c)
+		corner(tick, 6)
+		local tickEdge = stroke(tick, WHITE, 0.6, 0.75)
+		local function paintTick()
+			tick.BackgroundColor3 = claim.selected and SOFT or rgb(40, 40, 40)
+			tickEdge.Transparency = claim.selected and 0.3 or 0.75
+			tick.Text = claim.selected and "\226\156\147" or ""
+		end
+		tick.Activated:Connect(function()
+			claim.selected = not claim.selected
+			paintTick()
+		end)
+		paintTick()
+
+		-- the actions: Trade (the main one) and Copy (the username)
+		local trade = pill(c, "Trade", 62, UDim2.new(1, -14, 1, -40))
+		trade.BackgroundTransparency = 0.86
+		local copy = pill(c, "Copy", 56, UDim2.new(1, -82, 1, -40))
+
+		local function paint()
+			local claimedBy = claim.userId ~= nil
+			owner.Text = claimedBy and ("@" .. tostring(claim.username or claim.display)) or "Not claimed yet"
+			head.Image = claimedBy and ("rbxthumb://type=AvatarHeadShot&id=%d&w=48&h=48"):format(claim.userId) or ""
+			head.Visible = claimedBy
+			local inServer = claimedBy and Players:GetPlayerByUserId(claim.userId) ~= nil
+			whereText.Text = inServer and "IN SERVER" or claim.location == "[SERVER]" and "SERVER" or "GLOBAL"
+			local canTrade = claimedBy and claim.userId ~= me.UserId
+			trade.Visible, copy.Visible, tick.Visible = canTrade, claimedBy, canTrade
+		end
+		paint()
+		local function setStatus(word, color)
+			claim.status = word
+			status.Text = word
+			status.TextColor3 = color or GREY
+		end
+		local busy = false
+		local function sendInvite()
+			if busy or not claim.userId then return end
+			busy = true
+			setStatus("INVITING...", WHITE)
+			local ok, result = invite(claim.userId)
+			setStatus(ok and "INVITED" or result, ok and GREEN or RED)
+			busy = false
+		end
+		trade.Activated:Connect(function() task.spawn(sendInvite) end)
+		copy.Activated:Connect(function()
+			local clip = setclipboard or toclipboard
+			local name = claim.username or claim.display
+			if name and type(clip) == "function" and pcall(clip, tostring(name)) then
+				copy.Text = "Copied"
+				task.delay(1.2, function() copy.Text = "Copy" end)
+			end
+		end)
+		-- the brainrot in 3D, facing the viewer (the game streams the model in, so it tries for 6s)
+		task.spawn(function()
+			for _ = 1, 12 do
+				if not c.Parent then return end
+				local source = findModel(claim.title)
+				if source then
+					local ok, model, extent = pcall(stageModel, source, view)
+					if ok and model then
+						initials.Visible = false
+						local cam = Instance.new("Camera")
+						cam.FieldOfView = 32
+						cam.Parent = view
+						view.CurrentCamera = cam
+						local distance = (extent.Magnitude / 2) / math.tan(math.rad(cam.FieldOfView / 2)) * 0.98
+						cam.CFrame = CFrame.lookAt(model:GetPivot().LookVector * distance, Vector3.zero)
+					end
+					return
+				end
+				task.wait(0.5)
+			end
+		end)
+		local entry = { frame = c, claim = claim, paint = paint, setStatus = setStatus, sendInvite = sendInvite }
+		cards[#cards + 1] = entry
+		refresh()
+		return entry
+	end
+
+	-- Send trades: one invite to each claimer on the board (or each ticked card), one at a time with
+	-- a 2s gap so the game doesn't throttle them; press again to stop
+	local sending, stopSend = false, false
+	sendButton.Activated:Connect(function()
+		if sending then
+			stopSend = true
+			sendStatus.Text = "Stopping..."
+			return
+		end
+		local targets, picked = {}, {}
+		for _, e in ipairs(cards) do
+			local id = e.claim.userId
+			if e.frame.Parent and WANTED[e.claim.title] and id and id ~= me.UserId and not picked[id] and (sendAll or e.claim.selected) then
+				picked[id] = true
+				targets[#targets + 1] = { entry = e, userId = id }
+			end
+		end
+		if #targets == 0 then
+			sendStatus.Text = sendAll and "Nobody on the board to trade" or "Tick the cards to trade first"
+			return
+		end
+		sending, stopSend = true, false
+		sendButton.Text = "Stop"
+		task.spawn(function()
+			local sent = 0
+			for i, t in ipairs(targets) do
+				if stopSend or not screenGui.Parent then break end
+				sendStatus.Text = ("Sending %d / %d..."):format(i, #targets)
+				if t.entry.frame.Parent and t.entry.claim.userId == t.userId then
+					t.entry.sendInvite()
+					sent += 1
+					if i < #targets then task.wait(2) end
+				end
+			end
+			sendStatus.Text = (stopSend and "Stopped: " or "Done: ") .. sent .. " invite" .. (sent == 1 and "" or "s") .. " sent"
+			sending, stopSend = false, false
+			sendButton.Text = "Send trades"
+		end)
+	end)
+	clearButton.Activated:Connect(function()
+		for _, e in ipairs(cards) do e.frame:Destroy() end
+		cards = {}
+		caught = 0
+		refresh()
+	end)
+
+	-- ------------------------------------------------------------ reading the board
+	-- one claim per spawn and claimer: a brainrot that spawns again is a new spawn
+	local function record(claim, old)
+		if not claim or seen[claim.key] or not WANTED[claim.title] then return end
+		seen[claim.key] = true
+		caught += 1
+		local self = claim.userId == me.UserId
+		-- the real Roblox username: from the player list when they're here, otherwise looked up
+		local inServer = Players:GetPlayerByUserId(claim.userId)
+		claim.username = names[claim.userId] or (inServer and inServer.Name) or nil
+		local entry = claim.card and claim.card.frame.Parent and claim.card or addCard(claim)
+		claim.card = entry
+		entry.paint()
+		entry.setStatus(self and "YOU" or old and "EARLIER" or "NEW", not self and not old and GREEN or nil)
+		setHeroStatus(("%s claimed %s"):format(self and "You" or "@" .. tostring(claim.username or claim.display), claim.title), OG_COLOR)
+		refresh()
+		-- the invite goes out the moment the claim shows; the name lookup never holds it up
+		if not old and not self and auto then task.spawn(entry.sendInvite) end
+		if not claim.username then
+			local userId = claim.userId
+			task.spawn(function()
+				local ok, name = pcall(Players.GetNameFromUserIdAsync, Players, userId)
+				if ok and name then
+					names[userId] = name
+					if claim.userId == userId then
+						claim.username = name
+						entry.paint()
+					end
+				end
+			end)
+		end
+	end
+	local function plainText(s)
+		return (tostring(s or ""):gsub("<[^>]->", ""):gsub("^%s+", ""):gsub("%s+$", ""))
+	end
+	-- what a board frame shows: the brainrot, where, and its claimer once it has one (the user id
+	-- comes from the headshot, which the game fills in 0-7s late on purpose)
+	local function readEntry(entry)
+		local headshot, display, title, location
+		for _, d in ipairs(entry:GetDescendants()) do
+			if d:IsA("ImageLabel") and d.Name == "Headshot" then headshot = d.Image end
+			if d:IsA("TextLabel") and d.Name == "Username" then display = d.Text end
+			if d:IsA("TextLabel") and d.Name == "Title" and plainText(d.Text) ~= "" then title = plainText(d.Text) end
+			if d:IsA("TextLabel") and d.Name == "Location" then location = plainText(d.Text):match("%[(%u+)%]") end
+		end
+		local userId = tonumber(tostring(headshot or ""):match("id=(%d+)"))
+		if tostring(display):upper() == "UNCLAIMED" then userId = nil end
+		return title, location and ("[" .. location .. "]") or "", userId, display
+	end
+	local frameSpawns, nextId = setmetatable({}, { __mode = "k" }), 0
+	local function fromFrame(entry, old)
+		if not screenGui.Parent then return end
+		local title, location, userId, display = readEntry(entry)
+		if not title or not WANTED[title] then return end
+		local s = frameSpawns[entry]
+		if not s then
+			nextId += 1
+			s = { id = nextId, title = title, location = location, status = "UNCLAIMED" }
+			frameSpawns[entry] = s
+			s.card = addCard(s)
+			s.card.setStatus("UNCLAIMED", OG_COLOR)
+			setHeroStatus(title .. " spawned", GREEN)
+			-- the board drops the frame when its time is up: the card stays, marked
+			track(entry.AncestryChanged:Connect(function(_, parent)
+				if not parent and s.card.frame.Parent and not s.userId then
+					s.card.setStatus("GONE")
+					refresh()
+				end
+			end))
+		end
+		if userId and s.userId ~= userId then
+			s.key, s.userId, s.display, s.username = "frame" .. s.id .. "|" .. userId, userId, tostring(display or userId), nil
+			record(s, old)
+		end
+	end
+	local function watchBoard(board)
+		local bl = board:FindFirstChildWhichIsA("ScrollingFrame")
+		if not bl then return end
+		local function isEntry(e)
+			return e:IsA("Frame") and e.Name ~= "GlobalTemplate" and e.Name ~= "ServerTemplate"
+		end
+		local function watchEntry(e)
+			for _, d in ipairs(e:GetDescendants()) do
+				if d:IsA("TextLabel") and (d.Name == "Username" or d.Name == "Title") then
+					track(d:GetPropertyChangedSignal("Text"):Connect(function() task.defer(fromFrame, e, false) end))
+				elseif d:IsA("ImageLabel") and d.Name == "Headshot" then
+					track(d:GetPropertyChangedSignal("Image"):Connect(function() task.defer(fromFrame, e, false) end))
+				end
+			end
+		end
+		for _, e in ipairs(bl:GetChildren()) do
+			if isEntry(e) then
+				fromFrame(e, true)
+				watchEntry(e)
+			end
+		end
+		track(bl.ChildAdded:Connect(function(e)
+			task.defer(function()
+				if not isEntry(e) then return end
+				watchEntry(e)
+				fromFrame(e, false)
+			end)
+		end))
+	end
+	task.spawn(function()
+		local gui = me:WaitForChild("PlayerGui")
+		-- boards this run watches (kept here, not marked on the board, so the next run scans it too)
+		local watched = setmetatable({}, { __mode = "k" })
+		local function scan()
+			for _, g in ipairs(gui:GetChildren()) do
+				if g:IsA("SurfaceGui") and g.Adornee and g.Adornee.Parent and g.Adornee.Parent.Name == "LiveBoard" and not watched[g] then
+					watched[g] = true
+					watchBoard(g)
+					setHeroStatus("Watching the Live Spawns board", GREEN)
+				end
+			end
+		end
+		scan()
+		track(gui.ChildAdded:Connect(function() task.defer(scan) end))
+		-- (the board's Adornee can be set a moment after the SurfaceGui arrives)
+		for _ = 1, 10 do
+			if next(watched) or not screenGui.Parent then break end
+			task.wait(1)
+			scan()
+		end
+		if not next(watched) then setHeroStatus("No Live Spawns board found yet", rgb(255, 196, 92)) end
+	end)
+	track(Players.PlayerAdded:Connect(function() for _, e in ipairs(cards) do e.paint() end paintCounts() end))
+	track(Players.PlayerRemoving:Connect(function() task.defer(function() for _, e in ipairs(cards) do e.paint() end paintCounts() end) end))
+	refresh()
+end
+
+instantTweens = true -- (the first paint lands at once, so the build-in can hide it)
+selectTab("Home")
+instantTweens = false
+-- the window's entrance when the script loads: the empty window fades in, then it builds itself
+-- over about 5 seconds. A line draws across under the header like a loading bar while the logo,
+-- the title, the tabs and then each card of the open page pop in one after another.
+do
+	local BUILD_TIME = 5
+	-- long, soft eases that overlap: each piece is still settling as the next one starts
+	local POP = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	-- what appears, in order: { thing, inside a list layout? }
+	local steps = {
+		{ imgFrame }, { headerTitle }, { minimize },
+	}
+	for _, name in ipairs({ "Home", "Settings", "OG Sniper" }) do
+		steps[#steps + 1] = { tabs[name].button, true }
+	end
+	local page = tabs[activeTab] and tabs[activeTab].page
+	if page then
+		local items = {}
+		for _, c in ipairs(page:GetChildren()) do
+			if c:IsA("GuiObject") and c.Visible then items[#items + 1] = c end
+		end
+		table.sort(items, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+		for _, c in ipairs(items) do steps[#steps + 1] = { c, true } end
+	end
+	-- every piece waits in place with everything in it made fully transparent (its own transparency
+	-- values, no CanvasGroup: those render blurry and drop the thin outlines), so nothing moves
+	-- around it; revealing it fades each part back to the transparency it was built with
+	local FADE_PROPS = {
+		GuiObject = { "BackgroundTransparency" },
+		TextLabel = { "TextTransparency", "TextStrokeTransparency" },
+		TextButton = { "TextTransparency", "TextStrokeTransparency" },
+		TextBox = { "TextTransparency" },
+		ImageLabel = { "ImageTransparency" },
+		ImageButton = { "ImageTransparency" },
+		ViewportFrame = { "ImageTransparency" },
+		UIStroke = { "Transparency" },
+	}
+	local function hold(obj)
+		local saved = {}
+		local list = obj:GetDescendants()
+		table.insert(list, 1, obj)
+		for _, d in ipairs(list) do
+			for class, props in pairs(FADE_PROPS) do
+				if d:IsA(class) then
+					for _, p in ipairs(props) do
+						saved[#saved + 1] = { d, p, d[p] }
+						d[p] = 1
+					end
+				end
+			end
+		end
+		return function()
+			for _, s in ipairs(saved) do
+				if s[1].Parent then
+					TweenService:Create(s[1], POP, { [s[2]] = s[3] }):Play()
+				end
+			end
+		end
+	end
+	for _, s in ipairs(steps) do s.reveal = hold(s[1]) end
+
+	-- the loading line under the header grows from the left for the whole build, then settles
+	local lineSize = headerLine.Size
+	headerLine.Size = UDim2.new(0, 0, 0, 1)
+	headerLine.BackgroundTransparency = 0
+	TweenService:Create(headerLine, TweenInfo.new(BUILD_TIME, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = lineSize }):Play()
+	task.delay(BUILD_TIME, function()
+		tabTween(headerLine, 0.6, { BackgroundTransparency = 0.3 })
+	end)
+
+	fadeGroup(sFrame, { t = 1, s = 0.96, y = 10 }, { t = 0, s = 1, y = 0 }, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+	task.spawn(function()
+		task.wait(0.5)
+		local gap = (BUILD_TIME - 1.4) / math.max(1, #steps)
+		for _, s in ipairs(steps) do
+			if not screenGui.Parent then return end
+			s.reveal()
+			task.wait(gap)
+		end
+	end)
+end
+
+
+-- the watermark at the top of the screen, laid out like Vergent Convincer's: the logo box, "Vergent
+-- Coder" with the letter wave through "Coder", the Discord link (a click copies it), and the FPS and ping. It
+-- drops in when the script loads; clicking it opens or closes the window.
+do
+	local RunService = game:GetService("RunService")
+	local Stats = game:GetService("Stats")
+	local TextService = game:GetService("TextService")
+	local HEIGHT = 32
+	local GREEN = rgb(120, 230, 170)
+	local LINK_IDLE, LINK_HOVER = rgb(170, 170, 170), rgb(255, 255, 255)
+	local function tween(inst, t, props, style)
+		local tw = TweenService:Create(inst, TweenInfo.new(t, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+		tw:Play()
+		return tw
+	end
+
+	local notch = new("TextButton", {
+		Name = "EXZNotch",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -60),
+		Size = UDim2.fromOffset(0, HEIGHT),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.06,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 60,
+	}, screenGui)
+	corner(notch, 16)
+	new("UIGradient", {
+		Rotation = -40,
+		Color = colSeq({ { 0, rgb(40, 40, 40) }, { 0.3, rgb(13, 12, 16) }, { 0.7, rgb(13, 12, 16) }, { 1, rgb(38, 38, 38) } }),
+	}, notch)
+	local outline = new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 0.5, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, notch)
+	new("UIGradient", { Rotation = 45, Color = colSeq({ { 0, rgb(255, 255, 255) }, { 0.5, rgb(0, 0, 0) }, { 1, rgb(255, 255, 255) } }) }, outline)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 8) }, notch)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 7),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, notch)
+
+	-- the logo box
+	local logoBox = new("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = rgb(13, 13, 15),
+		BackgroundTransparency = 0.1,
+		ClipsDescendants = true,
+		ZIndex = 61,
+	}, notch)
+	corner(logoBox, 6)
+	stroke(logoBox, T.stroke, 0.5, 0.35)
+	local notchLogo = new("ImageLabel", {
+		Image = asset("VergentRedeemer/logo.png"),
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = 62,
+	}, logoBox)
+	corner(notchLogo, 6)
+
+	-- "Vergent Coder": the first word plain, "Coder" waving, each on a label of its own
+	local FONT, TEXT_SIZE = Enum.Font.GothamMedium, 13
+	local prefix, word = 62, 44
+	pcall(function()
+		prefix = TextService:GetTextSize("Vergent ", TEXT_SIZE, FONT, Vector2.new(1000, 100)).X
+		word = TextService:GetTextSize("Coder", TEXT_SIZE, FONT, Vector2.new(1000, 100)).X
+	end)
+	local titleBox = new("Frame", { LayoutOrder = 3, Size = UDim2.fromOffset(prefix + word + 2, HEIGHT), BackgroundTransparency = 1, ZIndex = 61 }, notch)
+	new("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = FONT,
+		TextSize = TEXT_SIZE,
+		TextColor3 = rgb(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Vergent ",
+		ZIndex = 62,
+	}, titleBox)
+	local second = new("TextLabel", {
+		Position = UDim2.fromOffset(prefix, 0),
+		Size = UDim2.new(0, word + 2, 1, 0),
+		BackgroundTransparency = 1,
+		Font = FONT,
+		TextSize = TEXT_SIZE,
+		RichText = true,
+		TextColor3 = rgb(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Coder",
+		ZIndex = 62,
+	}, titleBox)
+	-- "Coder" gets the window title's wave: each letter grey to white, the shades moving through the
+	-- letters (same formula and clock, so the two move together)
+	local WAVE_DARK, WAVE_LIGHT = Color3.fromHex("#808080"), Color3.fromHex("#FFFFFF")
+	local WAVE_LETTERS = { "C", "o", "d", "e", "r" }
+
+	local function divider(order)
+		new("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(1, 14), BackgroundColor3 = rgb(255, 255, 255), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 61 }, notch)
+	end
+	divider(4)
+
+	-- the Discord link: a click copies it, and it turns green and says Copied! for a moment (a fixed
+	-- width, so the bar doesn't change size when the text does)
+	local LINK = "discord.gg/Z7vPrxecnJ"
+	local linkWidth = 120
+	pcall(function() linkWidth = TextService:GetTextSize(LINK, 11, Enum.Font.GothamMedium, Vector2.new(1000, 100)).X + 2 end)
+	local link = new("TextButton", {
+		LayoutOrder = 5,
+		Size = UDim2.fromOffset(linkWidth, HEIGHT),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 11,
+		TextColor3 = LINK_IDLE,
+		Text = LINK,
+		ZIndex = 62,
+	}, notch)
+	local copiedUntil = 0
+	link.MouseEnter:Connect(function()
+		if os.clock() >= copiedUntil then tween(link, 0.15, { TextColor3 = LINK_HOVER }) end
+	end)
+	link.MouseLeave:Connect(function()
+		if os.clock() >= copiedUntil then tween(link, 0.15, { TextColor3 = LINK_IDLE }) end
+	end)
+	link.Activated:Connect(function()
+		local copy = setclipboard or toclipboard
+		if type(copy) ~= "function" or not pcall(copy, "https://" .. LINK) then
+			return
+		end
+		copiedUntil = os.clock() + 1.6
+		link.Text, link.TextColor3 = "Copied!", GREEN
+		task.delay(1.6, function()
+			if os.clock() < copiedUntil or not link.Parent then return end
+			link.Text = LINK
+			tween(link, 0.2, { TextColor3 = LINK_IDLE })
+		end)
+	end)
+	divider(6)
+
+	-- the FPS and ping
+	-- a fixed width (the widest it gets in normal play): the numbers change every second and digits
+	-- differ in width, which made the centred bar shift and everything in it twitch
+	local statsWidth = 110
+	pcall(function() statsWidth = TextService:GetTextSize("FPS 888   PING 888", 11, Enum.Font.GothamMedium, Vector2.new(1000, 100)).X + 4 end)
+	local statsLabel = new("TextLabel", {
+		LayoutOrder = 7,
+		Size = UDim2.fromOffset(statsWidth, HEIGHT),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 11,
+		RichText = true,
+		TextColor3 = rgb(255, 255, 255),
+		Text = '<font color="#8C8C8C">FPS</font> --   <font color="#8C8C8C">PING</font> --',
+		ZIndex = 61,
+	}, notch)
+
+	divider(8)
+
+	-- the status chip: IDLE, GUESSING or SNIPING, each with its own dot color (idle: still; guessing
+	-- and sniping: the dot breathes). The word keeps the width of the longest one, so the bar never
+	-- jumps when it changes.
+	local STATUS = {
+		idle = { text = "IDLE", color = rgb(146, 146, 146) },
+		guessing = { text = "GUESSING", color = rgb(255, 196, 92) },
+		sniping = { text = "SNIPING", color = GREEN },
+	}
+	local chip = new("Frame", {
+		LayoutOrder = 9,
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = rgb(28, 28, 28),
+		BorderSizePixel = 0,
+		ZIndex = 61,
+	}, notch)
+	corner(chip, "full")
+	stroke(chip, rgb(255, 255, 255), 1, 0.55)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 8) }, chip)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, chip)
+	local radar = new("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, ZIndex = 62 }, chip)
+	local chipDot = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = STATUS.idle.color,
+		BorderSizePixel = 0,
+		ZIndex = 63,
+	}, radar)
+	corner(chipDot, "full")
+	local chipWordWidth = 54
+	pcall(function() chipWordWidth = TextService:GetTextSize("GUESSING", 10, Enum.Font.GothamBold, Vector2.new(1000, 100)).X + 2 end)
+	local chipText = new("TextLabel", {
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 10,
+		TextColor3 = rgb(220, 220, 220),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = STATUS.idle.text,
+		ZIndex = 62,
+	}, chip)
+	local status = "idle"
+	setStatus = function(name)
+		local s = STATUS[name]
+		if not s or name == status then
+			return
+		end
+		status = name
+		chipText.Text = s.text
+		tween(chipDot, 0.2, { BackgroundColor3 = s.color })
+		chipDot.BackgroundTransparency = 0
+	end
+	local G = (type(getgenv) == "function" and getgenv()) or _G
+	G.VergentStatus = setStatus
+
+	-- once a frame: the wave through "Coder" and the status dot's motion; once a second: FPS and ping
+	local frames, since = 0, os.clock()
+	local beat
+	beat = RunService.Heartbeat:Connect(function()
+		if not notch.Parent then
+			beat:Disconnect()
+			return
+		end
+		frames += 1
+		local now = os.clock()
+		local parts = {}
+		for i, letter in ipairs(WAVE_LETTERS) do
+			local shade = (math.sin(now * math.pi - i * 0.9) + 1) / 2
+			parts[i] = ('<font color="#%s">%s</font>'):format(WAVE_DARK:Lerp(WAVE_LIGHT, shade):ToHex(), letter)
+		end
+		second.Text = table.concat(parts)
+		if status ~= "idle" then
+			-- guessing and sniping: the dot breathes, fading down and back up about once a second
+			chipDot.BackgroundTransparency = (1 - math.cos(now * 6)) / 2 * 0.7
+		end
+		if now - since >= 1 then
+			local fps = math.floor(frames / (now - since) + 0.5)
+			local ping
+			pcall(function()
+				ping = tonumber(tostring(Stats.Network.ServerStatsItem["Data Ping"]:GetValueString()):match("%d+"))
+			end)
+			statsLabel.Text = ('<font color="#8C8C8C">FPS</font> %d   <font color="#8C8C8C">PING</font> %s'):format(fps, ping and tostring(ping) or "--")
+			frames, since = 0, now
+		end
+	end)
+
+	notch.Activated:Connect(function()
+		setWindowOpen(not windowOpen)
+	end)
+	notch.MouseEnter:Connect(function() tween(outline, 0.18, { Transparency = 0.15 }) end)
+	notch.MouseLeave:Connect(function() tween(outline, 0.18, { Transparency = 0.4 }) end)
+	tween(notch, 0.6, { Position = UDim2.new(0.5, 0, 0, 8) }, Enum.EasingStyle.Quint)
+end
+
+-- the redeem toast: right under the watermark, the game's own answer to a redeem, word for word
+-- ("Invalid code", "Code redeemed!", "Please wait..."), with the code beside it. Red for an error,
+-- green for a redeem, amber for slow down. It slides in, stays 3.5s and fades out; a newer answer
+-- replaces it.
+do
+	-- the game's own notification colors: its error red (#FA0103) and its success green (#92FF67)
+	local RED, GREEN, AMBER = Color3.fromHex("#FA0103"), Color3.fromHex("#92FF67"), rgb(255, 196, 92)
+	local COLORS = {
+		redeemed = GREEN, slow = AMBER, already = rgb(170, 170, 170), noreply = rgb(220, 220, 220),
+		invalid = RED, expired = RED, soldout = RED, failed = RED,
+	}
+	local SHOWN, HIDDEN = UDim2.new(0.5, 0, 0, 48), UDim2.new(0.5, 0, 0, 36)
+	-- a plain Frame (a CanvasGroup drew it see-through and muddied the colors over bright scenery);
+	-- it fades by tweening each part's own transparency
+	local toast = new("Frame", {
+		Name = "VX_RedeemToast",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = HIDDEN,
+		Size = UDim2.fromOffset(0, 34),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 60,
+	}, screenGui)
+	corner(toast, 17)
+	new("UIGradient", { Rotation = -40, Color = colSeq({ { 0, rgb(40, 40, 44) }, { 0.3, rgb(16, 15, 19) }, { 0.7, rgb(16, 15, 19) }, { 1, rgb(38, 38, 42) } }) }, toast)
+	local edge = new("UIStroke", { Color = RED, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, toast)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 6) }, toast)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder }, toast)
+	local dot = new("Frame", { LayoutOrder = 1, Size = UDim2.fromOffset(7, 7), BackgroundColor3 = RED, BorderSizePixel = 0, ZIndex = 61 }, toast)
+	corner(dot, "full")
+	-- the game's answer in white, easy to read on anything; the color is on the dot, edge and code chip
+	local message = new("TextLabel", {
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(0, 34),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextColor3 = rgb(240, 240, 244),
+		Text = "",
+		ZIndex = 61,
+	}, toast)
+	new("UISizeConstraint", { MaxSize = Vector2.new(340, 34) }, message)
+	message.TextTruncate = Enum.TextTruncate.AtEnd
+	-- the code on a small tinted chip
+	local codeChip = new("Frame", { LayoutOrder = 3, Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = RED, BackgroundTransparency = 0.85, BorderSizePixel = 0, ZIndex = 61 }, toast)
+	corner(codeChip, 11)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }, codeChip)
+	local codeLabel = new("TextLabel", {
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 11,
+		TextColor3 = RED,
+		Text = "",
+		ZIndex = 62,
+	}, codeChip)
+	-- each part's shown transparency, to fade between it and fully clear
+	local parts = {
+		{ toast, "BackgroundTransparency", 0 }, { edge, "Transparency", 0.5 }, { dot, "BackgroundTransparency", 0 },
+		{ message, "TextTransparency", 0 }, { codeChip, "BackgroundTransparency", 0.85 }, { codeLabel, "TextTransparency", 0 },
+	}
+	local function fade(shown, info)
+		for _, p in ipairs(parts) do
+			TweenService:Create(p[1], info, { [p[2]] = shown and p[3] or 1 }):Play()
+		end
+		return TweenService:Create(toast, info, { Position = shown and SHOWN or HIDDEN })
+	end
+	for _, p in ipairs(parts) do p[1][p[2]] = 1 end
+	local token = 0
+	Redeemer.on("result", function(code, kind, text)
+		token += 1
+		local mine = token
+		local color = COLORS[kind] or RED
+		message.Text = tostring(text or "")
+		codeLabel.Text = tostring(code or "")
+		codeChip.Visible = codeLabel.Text ~= ""
+		dot.BackgroundColor3, edge.Color, codeChip.BackgroundColor3, codeLabel.TextColor3 = color, color, color, color
+		toast.Visible = true
+		toast.Position = HIDDEN
+		for _, p in ipairs(parts) do p[1][p[2]] = 1 end
+		fade(true, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)):Play()
+		task.delay(3.5, function()
+			if mine ~= token then return end
+			local out = fade(false, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
+			out:Play()
+			out.Completed:Once(function()
+				if mine == token then toast.Visible = false end
+			end)
+		end)
+	end)
+end
+
+-- the redeem showcase (Settings > Redeem showcase popup): after a code goes through, a card under the
+-- toast with what you got: the brainrot's name, its rarity and mutation, its income, and the code.
+-- The name is the game's own notice after "Code redeemed!", looked up in the game's brainrot list;
+-- when the game says nothing more, the card just says the code went through. It stays 6s.
+do
+	local GREEN, GOLD = Color3.fromHex("#92FF67"), rgb(255, 204, 72)
+	local RARITY = {
+		common = rgb(190, 190, 196), rare = rgb(110, 172, 255), epic = rgb(190, 130, 255), legendary = rgb(255, 204, 72),
+		mythic = rgb(255, 104, 112), ["brainrot god"] = rgb(255, 148, 220), secret = rgb(236, 236, 240), og = rgb(255, 170, 64),
+	}
+	-- the brainrot in the game's list whose name the notice ends with ("Gold Tung Tung" -> Tung Tung,
+	-- mutation Gold); returns its name, info and the mutation before it
+	local function lookup(name)
+		local ok, animals = pcall(function() return require(game:GetService("ReplicatedStorage").Datas.Animals) end)
+		if not ok or type(animals) ~= "table" then return nil end
+		local want = name:lower():gsub("[^%w]", "")
+		local best
+		for key, info in pairs(animals) do
+			if type(info) == "table" then
+				local display = tostring(info.DisplayName or info.Name or key)
+				local have = display:lower():gsub("[^%w]", "")
+				if have == want then return display, info, nil end
+				if have ~= "" and want:sub(-#have) == have and (not best or #have > #best[3]) then best = { display, info, have } end
+			end
+		end
+		if best then
+			local mutation = name:sub(1, math.max(0, #name - #best[1])):gsub("^%s+", ""):gsub("%s+$", "")
+			return best[1], best[2], mutation ~= "" and mutation or nil
+		end
+	end
+	local function income(n)
+		n = tonumber(n)
+		if not n then return nil end
+		for _, unit in ipairs({ { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }) do
+			if n >= unit[1] then return ("$%s%s/s"):format((("%.1f"):format(n / unit[1]):gsub("%.0$", "")), unit[2]) end
+		end
+		return ("$%d/s"):format(n)
+	end
+
+	local SHOWN, HIDDEN = UDim2.new(0.5, 0, 0, 90), UDim2.new(0.5, 0, 0, 76)
+	local card = new("Frame", {
+		Name = "VX_RedeemShowcase",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = HIDDEN,
+		Size = UDim2.fromOffset(320, 90),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 60,
+	}, screenGui)
+	corner(card, 16)
+	new("UIGradient", { Rotation = -40, Color = colSeq({ { 0, rgb(40, 40, 40) }, { 0.3, rgb(13, 12, 16) }, { 0.7, rgb(13, 12, 16) }, { 1, rgb(38, 38, 38) } }) }, card)
+	new("UIStroke", { Color = GREEN, Thickness = 0.6, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
+	local function label(props)
+		props.BackgroundTransparency = 1
+		props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
+		props.TextTruncate = Enum.TextTruncate.AtEnd
+		props.ZIndex = 61
+		return new("TextLabel", props, card)
+	end
+	local title = label({ Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = GREEN, Text = "Redeemed" })
+	local nameLabel = label({ Position = UDim2.fromOffset(16, 26), Size = UDim2.new(1, -120, 0, 24), Font = Enum.Font.GothamBold, TextSize = 18, TextColor3 = rgb(255, 255, 255), Text = "" })
+	local incomeLabel = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 26), Size = UDim2.fromOffset(96, 24), Font = Enum.Font.GothamBold, TextSize = 14, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
+	local pills = new("Frame", { Position = UDim2.fromOffset(16, 54), Size = UDim2.new(1, -170, 0, 18), ClipsDescendants = true, BackgroundTransparency = 1, ZIndex = 61 }, card)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, pills)
+	local codeLabel = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 54), Size = UDim2.fromOffset(148, 18), Font = Enum.Font.RobotoMono, TextSize = 12, TextColor3 = rgb(150, 150, 150), TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
+	local function pill(word, color, order)
+		local p = new("TextLabel", {
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(0, 18),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = color,
+			BackgroundTransparency = 0.84,
+			Font = Enum.Font.GothamBold,
+			TextSize = 10,
+			TextColor3 = color,
+			Text = word,
+			ZIndex = 62,
+		}, pills)
+		corner(p, 6)
+		new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, p)
+	end
+
+	-- a plain Frame (a CanvasGroup drew it see-through with muddy, dark text over bright scenery):
+	-- it fades by tweening each part's own transparency between its built value and clear
+	local FADE = { GuiObject = { "BackgroundTransparency" }, TextLabel = { "TextTransparency" }, UIStroke = { "Transparency" } }
+	local function fadeAll(shown, info)
+		local list = card:GetDescendants()
+		table.insert(list, card)
+		for _, d in ipairs(list) do
+			for class, props in pairs(FADE) do
+				if d:IsA(class) then
+					for _, p in ipairs(props) do
+						local key = "VX_" .. p
+						local target = d:GetAttribute(key)
+						if target == nil then
+							target = d[p]
+							d:SetAttribute(key, target)
+						end
+						if info then
+							TweenService:Create(d, info, { [p] = shown and target or 1 }):Play()
+						else
+							d[p] = shown and target or 1
+						end
+					end
+				end
+			end
+		end
+		return TweenService:Create(card, info or TweenInfo.new(0), { Position = shown and SHOWN or HIDDEN })
+	end
+
+	local token = 0
+	Redeemer.on("reward", function(code, text)
+		if not Redeemer.config.showcase then return end
+		token += 1
+		local mine = token
+		for _, old in ipairs(pills:GetChildren()) do
+			if old:IsA("TextLabel") then old:Destroy() end
+		end
+		-- "Tung Tung spawned!", "You got Tung Tung": just the name
+		local raw = tostring(text or ""):gsub("%s*[Ss]pawned!?%s*$", ""):gsub("^[Yy]ou%s+%a+:?%s+", ""):gsub("[!%.]+$", "")
+		local name, info, mutation
+		if raw ~= "" then name, info, mutation = lookup(raw) end
+		nameLabel.Text = name or (raw ~= "" and raw) or "Code went through"
+		incomeLabel.Text = info and income(info.Generation or info.Income) or ""
+		if info then
+			local rarity = tostring(info.Rarity or "")
+			if rarity ~= "" then pill(rarity, RARITY[rarity:lower()] or rgb(200, 200, 200), 1) end
+			pill(mutation or "Normal", mutation and GOLD or rgb(150, 150, 150), 2)
+		end
+		codeLabel.Text = "CODE  " .. tostring(code or "")
+		title.Text = code == "TESTCODE" and "Test redeem" or "Redeemed"
+		card.Visible = true
+		card.Position = HIDDEN
+		fadeAll(false)
+		fadeAll(true, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)):Play()
+		task.delay(6, function()
+			if mine ~= token then return end
+			local out = fadeAll(false, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
+			out:Play()
+			out.Completed:Once(function()
+				if mine == token then card.Visible = false end
+			end)
+		end)
+	end)
+end
